@@ -11,6 +11,8 @@ createRoot(document.getElementById('root')!).render(
 
 if ('serviceWorker' in navigator && location.port !== '5173') {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('./sw.js');
+    void navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+      void reg.update();
+    });
   });
 }
