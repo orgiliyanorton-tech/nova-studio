@@ -9,6 +9,19 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
+const ensureMeta = (attr: 'property' | 'name', key: string, content: string) => {
+  let tag = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+  if (!tag) {
+    tag = document.createElement('meta');
+    tag.setAttribute(attr, key);
+    document.head.appendChild(tag);
+  }
+  tag.setAttribute('content', content);
+};
+
+ensureMeta('property', 'og:url', window.location.href);
+ensureMeta('property', 'og:image', new URL('./favicon.svg', window.location.href).href);
+
 if ('serviceWorker' in navigator && location.port !== '5173') {
   window.addEventListener('load', () => {
     void navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
