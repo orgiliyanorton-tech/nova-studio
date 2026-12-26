@@ -1,0 +1,26 @@
+{
+  "name": "NOVA Studio — Browser Music Production",
+  "short_name": "NOVA Studio",
+  "description": "A complete browser music studio with multitrack recording, MIDI, loops, effects, mixing and mastering.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080a11",
+  "theme_color": "#090b12",
+  "categories": ["music", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

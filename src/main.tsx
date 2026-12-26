@@ -8,3 +8,9 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+if ('serviceWorker' in navigator && location.port !== '5173') {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('./sw.js');
+  });
+}
