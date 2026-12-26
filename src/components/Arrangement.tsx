@@ -759,23 +759,92 @@ export function Arrangement() {
         </div>
       </div>
 
-      <div className="clip-edit-toolbar" aria-label="Audio clip editing">
-        <span>{audioClip ? `Editing: ${audioClip.name} · Click clip to place playhead` : 'Select an audio clip to edit'}</span>
-        <button className="mini-action" disabled={!audioClip} onClick={() => audioClip && splitAudioClip(audioClip.id, playhead)}>Split at playhead</button>
-        <button className="mini-action" disabled={!audioClip} onClick={() => setRangeStart(playhead)}>1. Set start</button>
-        <button className="mini-action" disabled={!audioClip} onClick={() => setRangeEnd(playhead)}>2. Set end</button>
-        <button className="mini-action" disabled={!audioClip || rangeStart === null || rangeEnd === null} onClick={() => {
-          if (audioClip && rangeStart !== null && rangeEnd !== null) silenceAudioRange(audioClip.id, rangeStart, rangeEnd);
-          setRangeStart(null); setRangeEnd(null);
-        }}>3. Silence</button>
-        {(rangeStart !== null || rangeEnd !== null) && <button className="mini-action" onClick={() => { setRangeStart(null); setRangeEnd(null); }}>Clear range</button>}
-        {rangeStart !== null && <span>Range: {rangeStart.toFixed(2)}s – {rangeEnd === null ? '…' : `${rangeEnd.toFixed(2)}s`}</span>}
-        {audioClip && <>
-          <label>Clip gain <input type="number" min="0" max="200" step="5" value={Math.round(audioClip.gain * 100)} onChange={(event) => setClipGain(audioClip.id, Number(event.target.value) / 100)} /> %</label>
-          <label>Fade in <input type="number" min="0" max={Math.min(5, audioClip.duration)} step="0.1" value={audioClip.fadeIn} onChange={(event) => setClipFade(audioClip.id, Number(event.target.value), audioClip.fadeOut)} /> s</label>
-          <label>Fade out <input type="number" min="0" max={Math.min(5, audioClip.duration)} step="0.1" value={audioClip.fadeOut} onChange={(event) => setClipFade(audioClip.id, audioClip.fadeIn, Number(event.target.value))} /> s</label>
-        </>}
-      </div>
+      {selectedAudio && (
+        <div className="clip-edit-toolbar" aria-label="Clip editing">
+          <span className="clip-edit-badge">{selectedAudio.name}</span>
+          {audioClip && (
+            <>
+              <button className="mini-action primary" onClick={() => splitAudioClip(audioClip.id, playhead)}>
+                Split
+              </button>
+              <button className="mini-action" onClick={() => setRangeStart(playhead)}>Set start</button>
+              <button className="mini-action" onClick={() => setRangeEnd(playhead)}>Set end</button>
+              <button
+                className="mini-action"
+                disabled={rangeStart === null || rangeEnd === null}
+                onClick={() => {
+                  if (rangeStart !== null && rangeEnd !== null) silenceAudioRange(audioClip.id, rangeStart, rangeEnd);
+                  setRangeStart(null);
+                  setRangeEnd(null);
+                }}
+              >
+                Silence
+              </button>
+              {(rangeStart !== null || rangeEnd !== null) && (
+                <button className="mini-action" onClick={() => { setRangeStart(null); setRangeEnd(null); }}>
+                  Clear
+                </button>
+              )}
+              {rangeStart !== null && (
+                <span className="clip-edit-range">
+                  {rangeStart.toFixed(2)}s – {rangeEnd === null ? '…' : `${rangeEnd.toFixed(2)}s`}
+                </span>
+              )}
+              <label>
+                Gain
+                <input
+                  type="number"
+                  min="0"
+                  max="200"
+                  step="5"
+                  value={Math.round(audioClip.gain * 100)}
+                  onChange={(event) => setClipGain(audioClip.id, Number(event.target.value) / 100)}
+                />
+                %
+              </label>
+              <label>
+                In
+                <input
+                  type="number"
+                  min="0"
+                  max={Math.min(5, audioClip.duration)}
+                  step="0.1"
+                  value={audioClip.fadeIn}
+                  onChange={(event) => setClipFade(audioClip.id, Number(event.target.value), audioClip.fadeOut)}
+                />
+                s
+              </label>
+              <label>
+                Out
+                <input
+                  type="number"
+                  min="0"
+                  max={Math.min(5, audioClip.duration)}
+                  step="0.1"
+                  value={audioClip.fadeOut}
+                  onChange={(event) => setClipFade(audioClip.id, audioClip.fadeIn, Number(event.target.value))}
+                />
+                s
+              </label>
+            </>
+          )}
+          <button
+            className="mini-action danger"
+            onClick={() => deleteClip(selectedAudio.id)}
+            title="Delete selected clip"
+          >
+            <Trash2 size={13} />
+            Delete
+          </button>
+          <button
+            className="mini-action clip-edit-close"
+            onClick={() => selectClip(null)}
+            title="Done editing clip"
+          >
+            Done
+          </button>
+        </div>
+      )}
 
       <div className="arrangement-scroll" ref={scrollRef}>
         <div className="timeline-content" style={{ width: `calc(var(--track-header-w) + ${timelineWidth}px)` }}>

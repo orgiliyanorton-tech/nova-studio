@@ -4512,3 +4512,194 @@ svg.lucide {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+/* BandLab-inspired Studio UI/UX refinements (Desktop & Mobile) */
+.transport-lcd {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #070910;
+  color: var(--text);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.transport-lcd:hover {
+  border-color: var(--border-strong);
+  background: #0d101c;
+}
+
+.transport-lcd.is-playing {
+  border-color: rgba(34, 211, 238, 0.45);
+}
+
+.transport-lcd.is-recording {
+  border-color: rgba(244, 63, 94, 0.6);
+  background: rgba(244, 63, 94, 0.08);
+}
+
+.lcd-bars {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+
+.lcd-time {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.clip-edit-toolbar {
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, #161a2a, #121522);
+  padding: 6px 12px;
+  gap: 7px;
+  animation: nova-bar-in 150ms ease;
+}
+
+@keyframes nova-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.clip-edit-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 170px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  color: #e9d5ff;
+  font-size: 11px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clip-edit-range {
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+.mini-action.danger {
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.3);
+  background: rgba(244, 63, 94, 0.1);
+}
+
+.mini-action.danger:hover {
+  color: #fff;
+  background: rgba(244, 63, 94, 0.25);
+  border-color: rgba(244, 63, 94, 0.55);
+}
+
+.clip-edit-close {
+  margin-left: auto;
+}
+
+/* BandLab-style crisp active dock tab indicator */
+.dock-tab {
+  position: relative;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.dock-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--violet), var(--pink));
+}
+
+/* Track header clean BandLab-like selected feedback */
+.track-header {
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.track-header.is-selected {
+  background: linear-gradient(90deg, rgba(139, 92, 246, 0.12), rgba(21, 25, 39, 0.96) 36%);
+}
+
+@media (max-width: 900px) {
+  .topbar {
+    gap: 6px;
+    padding: 6px 10px;
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+
+  .transport-cluster {
+    width: 100%;
+    justify-content: space-between;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .transport-cluster::-webkit-scrollbar {
+    display: none;
+  }
+
+  .transport-lcd {
+    height: 32px;
+    padding: 0 8px;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .lcd-time {
+    display: none;
+  }
+
+  .arrangement-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-height: 44px;
+    padding: 6px 10px;
+  }
+
+  .arrangement-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .arrangement-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .dock-mobile-toggle {
+    position: relative;
+    padding-top: 10px;
+  }
+
+  .dock-mobile-toggle::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 34px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+  }
+}

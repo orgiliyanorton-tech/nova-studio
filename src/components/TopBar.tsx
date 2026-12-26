@@ -29,8 +29,27 @@ const SNAP_OPTIONS: { value: SnapValue; label: string }[] = [
   { value: 'off', label: 'Off' },
 ];
 
+function formatBarBeat(seconds: number, bpm: number): string {
+  const safeSeconds = Math.max(0, seconds);
+  const beatDuration = 60 / Math.max(30, bpm);
+  const totalBeats = safeSeconds / beatDuration;
+  const bar = Math.floor(totalBeats / 4) + 1;
+  const beat = Math.floor(totalBeats % 4) + 1;
+  return `${String(bar).padStart(3, '0')}:${beat}`;
+}
+
+function formatTimecode(seconds: number): string {
+  const safeSeconds = Math.max(0, seconds);
+  const mins = Math.floor(safeSeconds / 60);
+  const secs = Math.floor(safeSeconds % 60);
+  const tenths = Math.floor((safeSeconds % 1) * 10);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths}`;
+}
+
 export function TopBar() {
   const project = useStudio((state) => state.project);
+  const playhead = useStudio((state) => state.playhead);
+  const setPlayhead = useStudio((state) => state.setPlayhead);
   const isPlaying = useStudio((state) => state.isPlaying);
   const isRecording = useStudio((state) => state.isRecording);
   const history = useStudio((state) => state.history);
@@ -205,6 +224,17 @@ export function TopBar() {
             aria-label="Toggle metronome"
           >
             <Timer size={16} />
+          </button>
+          <div className="transport-divider" />
+          <button
+            type="button"
+            className={`transport-lcd ${isRecording ? 'is-recording' : isPlaying ? 'is-playing' : ''}`}
+            onClick={() => setPlayhead(0)}
+            title="Playhead position · Click to return to start"
+            aria-label="Playhead position, click to reset to start"
+          >
+            <span className="lcd-bars">{formatBarBeat(playhead, project.bpm)}</span>
+            <span className="lcd-time">{formatTimecode(playhead)}</span>
           </button>
         </div>
 
