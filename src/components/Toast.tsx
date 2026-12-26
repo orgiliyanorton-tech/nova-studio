@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 import { useStudio } from '../store/useStudio';
 
 export function Toast() {
@@ -11,7 +11,15 @@ export function Toast() {
       <span className="toast-icon">
         <Sparkles size={15} />
       </span>
-      <span>{toast}</span>
+      <span className="toast-message">{toast}</span>
+      <button
+        type="button"
+        className="toast-dismiss"
+        onClick={() => useStudio.setState({ toast: null })}
+        aria-label="Dismiss notification"
+      >
+        <X size={13} />
+      </button>
     </div>
   );
 }

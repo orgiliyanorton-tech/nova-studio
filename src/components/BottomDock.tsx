@@ -46,7 +46,7 @@ export function BottomDock() {
   }, [bottomTab]);
 
   useEffect(() => {
-    const media = window.matchMedia('(min-width: 781px)');
+    const media = window.matchMedia('(min-width: 901px)');
     const onChange = () => { if (media.matches) setFullscreen(false); };
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
@@ -54,7 +54,9 @@ export function BottomDock() {
 
   return (
     <section className={`bottom-dock ${expanded ? '' : 'is-collapsed'} ${fullscreen ? 'is-fullscreen' : ''}`} style={height === null ? undefined : { '--dock-height': `${height}px` } as CSSProperties}>
-      <div className="dock-resizer" role="separator" aria-label="Resize studio panel" aria-orientation="horizontal" tabIndex={0}
+      <div className="dock-resizer" role="separator" aria-label="Resize studio panel (double-click to reset)" aria-orientation="horizontal" tabIndex={0}
+        title="Drag to resize · Double-click to reset height"
+        onDoubleClick={() => setHeight(null)}
         onPointerDown={(event: PointerEvent<HTMLDivElement>) => {
           const dock = event.currentTarget.parentElement;
           if (!dock) return;

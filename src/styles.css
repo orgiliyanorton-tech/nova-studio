@@ -1835,9 +1835,9 @@ select:focus-visible,
 .clip-edit-toolbar button:disabled { opacity: .4; cursor: not-allowed; }
 .clip-trim-start { right: auto; left: 0; background: linear-gradient(to left, transparent, rgba(255,255,255,.3)); }
 .edit-range { position: absolute; top: 0; bottom: 0; z-index: 4; pointer-events: none; background: rgba(255,255,255,.17); border-inline: 1px solid rgba(255,255,255,.7); }
-@media (max-width: 780px) { .dock-resizer { display: none; } }
+@media (max-width: 900px) { .dock-resizer { display: none; } }
 
-@media (min-width: 781px) { .bottom-dock { height: var(--dock-height, 336px); max-height: calc(100% - 160px); } }
+@media (min-width: 901px) { .bottom-dock { height: var(--dock-height, 336px); max-height: calc(100% - 160px); } }
 
 .dock-content {
   flex: 1;
@@ -4262,7 +4262,7 @@ select:focus-visible,
   }
 }
 
-@media (min-width: 781px) {
+@media (min-width: 901px) {
   .bottom-dock { height: var(--dock-height, 336px); max-height: calc(100% - 160px); }
 }
 
@@ -4301,3 +4301,93 @@ select:focus-visible,
 .recording-preview-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff; }
 .recording-waveform { position: absolute; left: 0; bottom: 5px; width: 100%; height: 33px; }
 .recording-waveform line { stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+
+/* UI/UX polish: toast dismiss, touch ergonomics, and smooth transitions */
+.toast {
+  pointer-events: auto;
+  animation: nova-toast-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.toast-message {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.toast-dismiss:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
+@keyframes nova-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.dock-resizer {
+  transition: background-color 150ms ease;
+}
+
+@media (pointer: coarse) {
+  .clip-fade-handle {
+    width: 30px;
+    height: 30px;
+  }
+
+  .clip-fade-handle::after {
+    left: 9px;
+    top: 7px;
+    width: 12px;
+    height: 12px;
+  }
+
+  .toast-dismiss {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 900px) {
+  .clip-edit-toolbar {
+    gap: 8px;
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+
+  .clip-edit-toolbar input {
+    min-height: 34px;
+    font-size: 12px;
+  }
+
+  .track-context-menu {
+    width: min(260px, calc(100vw - 24px));
+  }
+
+  .track-context-menu button {
+    min-height: 40px;
+    font-size: 13px;
+  }
+}
