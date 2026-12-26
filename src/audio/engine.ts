@@ -16,8 +16,14 @@ interface TrackNodes {
   analyser: AnalyserNode;
 }
 
+const analyserBuffers = new WeakMap<AnalyserNode, Uint8Array<ArrayBuffer>>();
+
 function rmsFromAnalyser(analyser: AnalyserNode): number {
-  const data = new Uint8Array(analyser.fftSize);
+  let data = analyserBuffers.get(analyser);
+  if (!data || data.length !== analyser.fftSize) {
+    data = new Uint8Array(analyser.fftSize);
+    analyserBuffers.set(analyser, data);
+  }
   analyser.getByteTimeDomainData(data);
   let sum = 0;
   for (let index = 0; index < data.length; index += 1) {

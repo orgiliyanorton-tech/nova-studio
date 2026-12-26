@@ -27,6 +27,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!useStudio.getState().dirty) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, []);
+
+  useEffect(() => {
     if (!isPlaying) return;
     let frame = 0;
     const updatePlayhead = () => {
@@ -81,6 +91,11 @@ export default function App() {
         } else {
           state.undo();
         }
+        return;
+      }
+      if (modifier && event.key.toLowerCase() === 'y') {
+        event.preventDefault();
+        state.redo();
         return;
       }
       if (modifier) {

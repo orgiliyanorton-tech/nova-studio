@@ -114,48 +114,53 @@ export function saveProject(project: Project, buffers: Map<string, AudioBuffer>)
 
 export async function loadProject(id: string, ctx: BaseAudioContext): Promise<{ project: Project; buffers: Map<string, AudioBuffer> } | null> {
   const db = await openDb();
-  const projectTransaction = db.transaction(PROJECT_STORE, 'readonly');
-  const project = (await requestToPromise(projectTransaction.objectStore(PROJECT_STORE).get(id))) as Project | undefined;
-  if (!project) {
-    db.close();
-    return null;
-  }
-  const buffers = new Map<string, AudioBuffer>();
-  const referenced = referencedBufferIds(project);
-  const bufferTransaction = db.transaction(BUFFER_STORE, 'readonly');
-  const bufferStore = bufferTransaction.objectStore(BUFFER_STORE);
-  const snapshots = await Promise.all(
-    Array.from(referenced, (bufferId) =>
-      requestToPromise(bufferStore.get(bufferId)) as Promise<AudioBufferSnapshot | undefined>,
-    ),
-  );
-  Array.from(referenced).forEach((bufferId, index) => {
-    const snapshot = snapshots[index];
-    if (snapshot) {
-      const buffer = restoreBuffer(ctx, snapshot);
-      buffers.set(bufferId, buffer);
-      savedBuffers.set(bufferId, buffer);
+  try {
+    const projectTransaction = db.transaction(PROJECT_STORE, 'readonly');
+    const project = (await requestToPromise(projectTransaction.objectStore(PROJECT_STORE).get(id))) as Project | undefined;
+    if (!project) {
+      return null;
     }
-  });
-  db.close();
-  return { project, buffers };
+    const buffers = new Map<string, AudioBuffer>();
+    const referenced = referencedBufferIds(project);
+    const bufferTransaction = db.transaction(BUFFER_STORE, 'readonly');
+    const bufferStore = bufferTransaction.objectStore(BUFFER_STORE);
+    const snapshots = await Promise.all(
+      Array.from(referenced, (bufferId) =>
+        requestToPromise(bufferStore.get(bufferId)) as Promise<AudioBufferSnapshot | undefined>,
+      ),
+    );
+    Array.from(referenced).forEach((bufferId, index) => {
+      const snapshot = snapshots[index];
+      if (snapshot) {
+        const buffer = restoreBuffer(ctx, snapshot);
+        buffers.set(bufferId, buffer);
+        savedBuffers.set(bufferId, buffer);
+      }
+    });
+    return { project, buffers };
+  } finally {
+    db.close();
+  }
 }
 
 export async function listProjects(): Promise<SavedProjectSummary[]> {
   try {
     const db = await openDb();
-    const transaction = db.transaction(PROJECT_STORE, 'readonly');
-    const projects = (await requestToPromise(transaction.objectStore(PROJECT_STORE).getAll())) as Project[];
-    db.close();
-    return projects
-      .map((project) => ({
-        id: project.id,
-        name: project.name,
-        bpm: project.bpm,
-        tracks: project.tracks.length,
-        updatedAt: project.updatedAt,
-      }))
-      .sort((a, b) => b.updatedAt - a.updatedAt);
+    try {
+      const transaction = db.transaction(PROJECT_STORE, 'readonly');
+      const projects = (await requestToPromise(transaction.objectStore(PROJECT_STORE).getAll())) as Project[];
+      return projects
+        .map((project) => ({
+          id: project.id,
+          name: project.name,
+          bpm: project.bpm,
+          tracks: project.tracks.length,
+          updatedAt: project.updatedAt,
+        }))
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+    } finally {
+      db.close();
+    }
   } catch {
     return [];
   }
@@ -163,10 +168,13 @@ export async function listProjects(): Promise<SavedProjectSummary[]> {
 
 export async function deleteProject(id: string): Promise<void> {
   const db = await openDb();
-  const transaction = db.transaction(PROJECT_STORE, 'readwrite');
-  transaction.objectStore(PROJECT_STORE).delete(id);
-  await transactionDone(transaction);
-  db.close();
+  try {
+    const transaction = db.transaction(PROJECT_STORE, 'readwrite');
+    transaction.objectStore(PROJECT_STORE).delete(id);
+    await transactionDone(transaction);
+  } finally {
+    db.close();
+  }
 }
 
 function float32ToBase64(data: Float32Array): string {
@@ -239,7 +247,9 @@ export function deserializeProject(
   for (const [id, snapshot] of Object.entries(parsed.buffers ?? {})) {
     const buffer = ctx.createBuffer(snapshot.numberOfChannels, snapshot.length, snapshot.sampleRate);
     snapshot.channels.forEach((channel, index) => {
-      buffer.copyToChannel(base64ToFloat32(channel), index);
+      if (index < buffer.numberOfChannels) {
+        buffer.copyToChannel(base64ToFloat32(channel), index);
+      }
     });
     buffers.set(id, buffer);
   }
