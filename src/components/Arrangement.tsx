@@ -1,0 +1,976 @@
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  Activity,
+  AudioWaveform,
+  Drum,
+  Ellipsis,
+  Minus,
+  Piano,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import { clamp } from '../constants';
+import { engine } from '../audio/engine';
+import { computeWaveform } from '../audio/waveform';
+import {
+  getBarDuration,
+  getProjectDuration,
+  getStepDuration,
+  snapTime,
+} from '../projectUtils';
+import { useStudio } from '../store/useStudio';
+import type { AudioClip, Clip, MidiClip, Track } from '../types';
+
+const TRACK_HEADER_WIDTH = 224;
+const TRACK_ROW_HEIGHT = 88;
+
+function findClipInProject(project: ReturnType<typeof useStudio.getState>['project'], clipId: string): { track: Track; clip: Clip } | null {
+  for (const track of project.tracks) {
+    const clip = track.clips.find((item) => item.id === clipId);
+    if (clip) {
+      return { track, clip };
+    }
+  }
+  return null;
+}
+
+const waveformCache = new WeakMap<AudioBuffer, number[]>();
+
+function RecordingPreview({ start, zoom }: { start: number; zoom: number }) {
+  const [preview, setPreview] = useState<{ elapsed: number; peak: number; points: { time: number; peak: number }[] } | null>(null);
+  const points = useRef<{ time: number; peak: number }[]>([]);
+  useEffect(() => {
+    let frame = 0;
+    let lastUpdate = 0;
+    const update = (timestamp: number) => {
+      if (timestamp - lastUpdate >= 100) {
+        const snapshot = engine.getRecordingSnapshot();
+        if (snapshot) {
+          points.current.push({ time: snapshot.elapsed, peak: snapshot.peak });
+          if (points.current.length > 2400) points.current = points.current.filter((_, index) => index % 2 === 0);
+          setPreview({ ...snapshot, points: [...points.current] });
+        }
+        lastUpdate = timestamp;
+      }
+      frame = requestAnimationFrame(update);
+    };
+    frame = requestAnimationFrame(update);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const elapsed = preview?.elapsed ?? 0;
+  return (
+    <div className="recording-preview" style={{ left: start * zoom, width: Math.max(28, elapsed * zoom) }} aria-label={preview ? `Recording ${elapsed.toFixed(1)} seconds` : 'Waiting for microphone'}>
+      <div className="recording-preview-label"><span className="recording-preview-dot" />{preview ? `REC ${elapsed.toFixed(1)}s${preview.peak < 0.005 ? ' · quiet input' : ''}` : 'Waiting for microphone…'}</div>
+      {preview && <svg className="recording-waveform" viewBox={`0 0 ${Math.max(0.01, elapsed)} 100`} preserveAspectRatio="none" aria-hidden="true">
+        {preview.points.map((point, index) => <line key={index} x1={point.time} x2={point.time} y1={50 - point.peak * 46} y2={50 + point.peak * 46} />)}
+      </svg>}
+    </div>
+  );
+}
+
+function ClipWaveform({ clip }: { clip: AudioClip }) {
+  const buffer = engine.getBuffer(clip.bufferId);
+  let waveform = buffer ? waveformCache.get(buffer) : undefined;
+  if (buffer && !waveform) {
+    waveform = computeWaveform(buffer);
+    waveformCache.set(buffer, waveform);
+  }
+  const bars = waveform && buffer ? Array.from({ length: 160 }, (_, index) => {
+    const start = Math.floor((clip.offset + clip.duration * index / 160) / buffer.duration * waveform!.length);
+    const end = Math.ceil((clip.offset + clip.duration * (index + 1) / 160) / buffer.duration * waveform!.length);
+    let peak = 0;
+    for (let position = Math.max(0, start); position < Math.min(waveform!.length, end); position += 1) {
+      peak = Math.max(peak, waveform![position]);
+    }
+    return peak * Math.min(1, clip.gain);
+  }) : [];
+  return (
+    <svg className="clip-waveform" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true">
+      {bars.map((value, index) => (
+        <line key={index} x1={index + 0.5} x2={index + 0.5} y1={50 - value * 50} y2={50 + value * 50} />
+      ))}
+    </svg>
+  );
+}
+
+function ClipMidiPreview({ clip }: { clip: MidiClip }) {
+  if (clip.notes.length === 0) {
+    return <div className="clip-empty-notes">Empty MIDI region</div>;
+  }
+  const pitches = clip.notes.map((note) => note.pitch);
+  const minPitch = Math.min(...pitches);
+  const maxPitch = Math.max(...pitches);
+  const range = Math.max(1, maxPitch - minPitch);
+  return (
+    <div className="clip-midi-preview" aria-hidden="true">
+      {clip.notes.slice(0, 180).map((note) => {
+        const left = clamp((note.start / Math.max(0.01, clip.duration)) * 100, 0, 100);
+        const width = clamp((note.duration / Math.max(0.01, clip.duration)) * 100, 1.2, 100 - left);
+        const bottom = ((note.pitch - minPitch) / range) * 78 + 4;
+        return (
+          <span
+            key={note.id}
+            style={{
+              left: `${left}%`,
+              width: `${width}%`,
+              bottom: `${bottom}%`,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+interface ClipViewProps {
+  clip: Clip;
+  track: Track;
+  displayStart: number;
+  displayDuration: number;
+  selected: boolean;
+  dragging: boolean;
+  isPreview?: boolean;
+  zoom: number;
+  onPointerDown: (event: ReactPointerEvent<HTMLDivElement>, clip: Clip, track: Track) => void;
+  onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onContextMenu: (event: React.MouseEvent<HTMLDivElement>, clip: Clip, track: Track) => void;
+  onResizePointerDown: (event: ReactPointerEvent<HTMLDivElement>, clip: Clip) => void;
+  onTrimPointerDown: (event: ReactPointerEvent<HTMLDivElement>, clip: Clip) => void;
+  onResizePointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onResizePointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  fadePreview: { clipId: string; fadeIn: number; fadeOut: number } | null;
+  onFadeStart: (event: ReactPointerEvent<HTMLButtonElement>, clip: AudioClip, edge: 'in' | 'out') => void;
+  onFadeMove: (event: ReactPointerEvent<HTMLButtonElement>) => void;
+  onFadeEnd: (event: ReactPointerEvent<HTMLButtonElement>) => void;
+  onFadeKey: (event: ReactKeyboardEvent<HTMLButtonElement>, clip: AudioClip, edge: 'in' | 'out') => void;
+}
+
+function ClipView({
+  clip,
+  track,
+  displayStart,
+  displayDuration,
+  selected,
+  dragging,
+  isPreview = false,
+  zoom,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onContextMenu,
+  onResizePointerDown,
+  onTrimPointerDown,
+  onResizePointerMove,
+  onResizePointerUp,
+  fadePreview,
+  onFadeStart,
+  onFadeMove,
+  onFadeEnd,
+  onFadeKey,
+}: ClipViewProps) {
+  const color = clip.color || track.color;
+  const Icon = clip.kind === 'audio' ? AudioWaveform : track.type === 'drum' ? Drum : Piano;
+  return (
+    <div
+      className={`timeline-clip ${selected ? 'is-selected' : ''} ${dragging ? 'is-dragging' : ''} ${isPreview ? 'is-drag-preview' : ''} ${clip.kind}`}
+      style={
+        {
+          left: displayStart * zoom,
+          width: Math.max(18, displayDuration * zoom),
+          '--clip-color': color,
+        } as CSSProperties
+      }
+      onPointerDown={(event) => onPointerDown(event, clip, track)}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onContextMenu={(event) => onContextMenu(event, clip, track)}
+      title={`${clip.name} — drag to move, drag the right edge to resize`}
+    >
+      <div className="clip-header">
+        <Icon size={11} />
+        <span>{clip.name}</span>
+        {clip.kind === 'audio' && clip.loopId && <em>LOOP</em>}
+      </div>
+      {clip.kind === 'audio' ? <ClipWaveform clip={clip} /> : <ClipMidiPreview clip={clip} />}
+      {clip.kind === 'audio' && (() => {
+        const fadeIn = fadePreview?.clipId === clip.id ? fadePreview.fadeIn : clip.fadeIn;
+        const fadeOut = fadePreview?.clipId === clip.id ? fadePreview.fadeOut : clip.fadeOut;
+        const inPercent = clamp(fadeIn / clip.duration * 100, 0, 100);
+        const outPercent = clamp(fadeOut / clip.duration * 100, 0, 100);
+        return <>
+          <svg className="clip-fade-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            {fadeIn > 0 && <path d={`M 0 100 L ${inPercent} 0`} />}
+            {fadeOut > 0 && <path d={`M ${100 - outPercent} 0 L 100 100`} />}
+          </svg>
+          <button className="clip-fade-handle" style={{ left: `clamp(10px, ${inPercent}%, calc(100% - 10px))` }} aria-label={`Fade in ${fadeIn.toFixed(2)} seconds`} title="Drag to adjust fade in" onPointerDown={(event) => onFadeStart(event, clip, 'in')} onPointerMove={onFadeMove} onPointerUp={onFadeEnd} onPointerCancel={onFadeEnd} onKeyDown={(event) => onFadeKey(event, clip, 'in')} />
+          <button className="clip-fade-handle" style={{ left: `clamp(10px, ${100 - outPercent}%, calc(100% - 10px))` }} aria-label={`Fade out ${fadeOut.toFixed(2)} seconds`} title="Drag to adjust fade out" onPointerDown={(event) => onFadeStart(event, clip, 'out')} onPointerMove={onFadeMove} onPointerUp={onFadeEnd} onPointerCancel={onFadeEnd} onKeyDown={(event) => onFadeKey(event, clip, 'out')} />
+        </>;
+      })()}
+      {clip.kind === 'audio' && <div className="clip-resize-handle clip-trim-start" onPointerDown={(event) => onTrimPointerDown(event, clip)} onPointerMove={onResizePointerMove} onPointerUp={onResizePointerUp} onPointerCancel={onResizePointerUp} title="Drag to trim clip start" />}
+      <div
+        className="clip-resize-handle"
+        onPointerDown={(event) => onResizePointerDown(event, clip)}
+        onPointerMove={onResizePointerMove}
+        onPointerUp={onResizePointerUp}
+        onPointerCancel={onResizePointerUp}
+        title="Drag to resize clip"
+      />
+    </div>
+  );
+}
+
+function TrackNameInput({
+  trackId,
+  name,
+  onRename,
+}: {
+  trackId: string;
+  name: string;
+  onRename: (trackId: string, name: string) => void;
+}) {
+  const [draft, setDraft] = useState(name);
+  const cancelRename = useRef(false);
+
+  useEffect(() => {
+    setDraft(name);
+  }, [name]);
+
+  const commit = () => {
+    if (cancelRename.current) {
+      cancelRename.current = false;
+      return;
+    }
+    const trimmed = draft.trim();
+    if (trimmed && trimmed !== name) {
+      onRename(trackId, trimmed);
+    } else if (!trimmed) {
+      setDraft(name);
+    }
+  };
+
+  return (
+    <input
+      className="track-name-input"
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.currentTarget.blur();
+        } else if (event.key === 'Escape') {
+          cancelRename.current = true;
+          setDraft(name);
+          event.currentTarget.blur();
+        }
+      }}
+      onPointerDown={(event) => event.stopPropagation()}
+      aria-label={`Rename ${name}`}
+      spellCheck={false}
+    />
+  );
+}
+
+export function Arrangement() {
+  const project = useStudio((state) => state.project);
+  const selectedTrackId = useStudio((state) => state.selectedTrackId);
+  const selectedClipId = useStudio((state) => state.selectedClipId);
+  const playhead = useStudio((state) => state.playhead);
+  const isPlaying = useStudio((state) => state.isPlaying);
+  const isRecording = useStudio((state) => state.isRecording);
+  const recordingTrackId = useStudio((state) => state.recordingTrackId);
+  const recordingStartPosition = useStudio((state) => state.recordingStartPosition);
+  const zoom = useStudio((state) => state.zoom);
+  const setZoom = useStudio((state) => state.setZoom);
+  const setPlayhead = useStudio((state) => state.setPlayhead);
+  const setLoopRange = useStudio((state) => state.setLoopRange);
+  const selectTrack = useStudio((state) => state.selectTrack);
+  const selectClip = useStudio((state) => state.selectClip);
+  const addAudioTrack = useStudio((state) => state.addAudioTrack);
+  const addMidiTrack = useStudio((state) => state.addMidiTrack);
+  const addDrumTrack = useStudio((state) => state.addDrumTrack);
+  const removeTrack = useStudio((state) => state.removeTrack);
+  const toggleMute = useStudio((state) => state.toggleMute);
+  const toggleSolo = useStudio((state) => state.toggleSolo);
+  const toggleArm = useStudio((state) => state.toggleArm);
+  const renameTrack = useStudio((state) => state.renameTrack);
+  const setBottomTab = useStudio((state) => state.setBottomTab);
+  const moveClip = useStudio((state) => state.moveClip);
+  const resizeClip = useStudio((state) => state.resizeClip);
+  const trimClipStart = useStudio((state) => state.trimClipStart);
+  const splitAudioClip = useStudio((state) => state.splitAudioClip);
+  const silenceAudioRange = useStudio((state) => state.silenceAudioRange);
+  const setClipFade = useStudio((state) => state.setClipFade);
+  const setClipGain = useStudio((state) => state.setClipGain);
+  const reduceTrackNoise = useStudio((state) => state.reduceTrackNoise);
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const rulerRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    clipId: string;
+    startX: number;
+    startY: number;
+    originalStart: number;
+    originalTrackId: string;
+    targetTrackId: string;
+    newStart: number;
+    moved: boolean;
+  } | null>(null);
+  const resizeRef = useRef<{
+    clipId: string;
+    startX: number;
+    originalDuration: number;
+    newDuration: number;
+    originalStart: number;
+    minStart: number;
+    left: boolean;
+  } | null>(null);
+  const seekRef = useRef(false);
+  const fadeRef = useRef<{ clipId: string; startX: number; edge: 'in' | 'out'; fadeIn: number; fadeOut: number; duration: number; nextIn: number; nextOut: number } | null>(null);
+  const longPressRef = useRef<number | null>(null);
+  const longPressPoint = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggered = useRef(false);
+  const loopDragRef = useRef<'start' | 'end' | null>(null);
+  const [dragPreview, setDragPreview] = useState<{ clipId: string; targetTrackId: string; start: number } | null>(null);
+  const [resizePreview, setResizePreview] = useState<{ clipId: string; duration: number } | null>(null);
+  const [rangeStart, setRangeStart] = useState<number | null>(null);
+  const [rangeEnd, setRangeEnd] = useState<number | null>(null);
+  const [fadePreview, setFadePreview] = useState<{ clipId: string; fadeIn: number; fadeOut: number } | null>(null);
+  const [trackMenu, setTrackMenu] = useState<{ trackId: string; x: number; y: number } | null>(null);
+  const selectedAudio = selectedClipId ? findClipInProject(project, selectedClipId)?.clip : null;
+  const audioClip = selectedAudio?.kind === 'audio' ? selectedAudio : null;
+
+  useEffect(() => { setRangeStart(null); setRangeEnd(null); }, [selectedClipId]);
+
+  const closeLongPress = () => { if (longPressRef.current !== null) window.clearTimeout(longPressRef.current); longPressRef.current = null; };
+  useEffect(() => () => closeLongPress(), []);
+  useEffect(() => {
+    if (!trackMenu) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setTrackMenu(null); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [trackMenu]);
+
+  const openTrackMenu = (trackId: string, x: number, y: number) => {
+    selectTrack(trackId);
+    setTrackMenu({ trackId, x: Math.max(8, Math.min(x, window.innerWidth - 230)), y: Math.max(8, Math.min(y, window.innerHeight - 120)) });
+  };
+
+  const startFade = (event: ReactPointerEvent<HTMLButtonElement>, clip: AudioClip, edge: 'in' | 'out') => {
+    event.stopPropagation(); event.preventDefault();
+    selectClip(clip.id);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    fadeRef.current = { clipId: clip.id, startX: event.clientX, edge, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut, duration: clip.duration, nextIn: clip.fadeIn, nextOut: clip.fadeOut };
+  };
+  const moveFade = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const fade = fadeRef.current;
+    if (!fade) return;
+    const delta = (event.clientX - fade.startX) / zoom;
+    if (fade.edge === 'in') fade.nextIn = clamp(fade.fadeIn + delta, 0, Math.min(5, fade.duration));
+    else fade.nextOut = clamp(fade.fadeOut - delta, 0, Math.min(5, fade.duration));
+    setFadePreview({ clipId: fade.clipId, fadeIn: fade.nextIn, fadeOut: fade.nextOut });
+  };
+  const endFade = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    const fade = fadeRef.current;
+    fadeRef.current = null;
+    setFadePreview(null);
+    if (fade && (fade.fadeIn !== fade.nextIn || fade.fadeOut !== fade.nextOut)) setClipFade(fade.clipId, fade.nextIn, fade.nextOut);
+  };
+  const fadeKey = (event: ReactKeyboardEvent<HTMLButtonElement>, clip: AudioClip, edge: 'in' | 'out') => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault(); event.stopPropagation();
+    const delta = event.key === 'ArrowRight' ? 0.1 : -0.1;
+    if (edge === 'in') setClipFade(clip.id, clamp(clip.fadeIn + delta, 0, Math.min(5, clip.duration)), clip.fadeOut);
+    else setClipFade(clip.id, clip.fadeIn, clamp(clip.fadeOut - delta, 0, Math.min(5, clip.duration)));
+  };
+
+  const barDuration = getBarDuration(project.bpm);
+  const projectDuration = getProjectDuration(project);
+  const timelineSeconds = Math.max(projectDuration + barDuration * 4, isRecording ? playhead + barDuration * 4 : 0, 24);
+  const timelineWidth = timelineSeconds * zoom;
+  const barCount = Math.max(1, Math.ceil(timelineSeconds / barDuration) + 1);
+  const draggedClipInfo = useMemo(
+    () => (dragPreview ? findClipInProject(project, dragPreview.clipId) : null),
+    [dragPreview, project],
+  );
+
+  useEffect(() => {
+    if (!isPlaying || !scrollRef.current) {
+      return;
+    }
+    const scroll = scrollRef.current;
+    const headerWidth =
+      scroll.querySelector<HTMLElement>('.ruler-corner')?.getBoundingClientRect().width ?? TRACK_HEADER_WIDTH;
+    const x = headerWidth + playhead * zoom;
+    if (x > scroll.scrollLeft + scroll.clientWidth - 120) {
+      scroll.scrollLeft = x - scroll.clientWidth + 260;
+    } else if (x < scroll.scrollLeft + headerWidth + 20) {
+      scroll.scrollLeft = Math.max(0, x - headerWidth - 120);
+    }
+  }, [isPlaying, playhead, zoom]);
+
+  const timeFromRulerPointer = (clientX: number): number => {
+    const rect = rulerRef.current?.getBoundingClientRect();
+    if (!rect) {
+      return 0;
+    }
+    return Math.max(0, (clientX - rect.left) / zoom);
+  };
+
+  const handleRulerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    seekRef.current = true;
+    const raw = timeFromRulerPointer(event.clientX);
+    setPlayhead(snapTime(raw, project.snap, project.bpm));
+  };
+
+  const handleRulerPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!seekRef.current) {
+      return;
+    }
+    const raw = timeFromRulerPointer(event.clientX);
+    setPlayhead(snapTime(raw, project.snap, project.bpm));
+  };
+
+  const handleRulerPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    seekRef.current = false;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture may already be released.
+    }
+  };
+
+  const handleLoopPointerDown = (event: ReactPointerEvent<HTMLDivElement>, edge: 'start' | 'end') => {
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    loopDragRef.current = edge;
+  };
+
+  const handleLoopPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!loopDragRef.current) {
+      return;
+    }
+    const time = snapTime(timeFromRulerPointer(event.clientX), project.snap, project.bpm);
+    if (loopDragRef.current === 'start') {
+      setLoopRange(Math.min(time, project.loopEnd - 0.25), project.loopEnd);
+    } else {
+      setLoopRange(project.loopStart, Math.max(time, project.loopStart + 0.25));
+    }
+  };
+
+  const handleLoopPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    loopDragRef.current = null;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture may already be released.
+    }
+  };
+
+  const handleLanePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest('.timeline-clip')) {
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const raw = (event.clientX - rect.left) / zoom;
+    setPlayhead(snapTime(raw, project.snap, project.bpm));
+  };
+
+  const handleClipPointerDown = (event: ReactPointerEvent<HTMLDivElement>, clip: Clip, track: Track) => {
+    if ((event.target as HTMLElement).closest('.clip-resize-handle')) {
+      return;
+    }
+    event.stopPropagation();
+    if (event.button !== 0) return;
+    selectClip(clip.id);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      clipId: clip.id,
+      startX: event.clientX,
+      startY: event.clientY,
+      originalStart: clip.start,
+      originalTrackId: track.id,
+      targetTrackId: track.id,
+      newStart: clip.start,
+      moved: false,
+    };
+    setDragPreview({ clipId: clip.id, targetTrackId: track.id, start: clip.start });
+    if (event.pointerType === 'touch' && clip.kind === 'audio') {
+      closeLongPress();
+      longPressTriggered.current = false;
+      const { clientX, clientY } = event;
+      longPressRef.current = window.setTimeout(() => {
+        longPressTriggered.current = true;
+        dragRef.current = null;
+        setDragPreview(null);
+        openTrackMenu(track.id, clientX, clientY);
+        longPressRef.current = null;
+      }, 600);
+    }
+  };
+
+  const handleClipPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) {
+      return;
+    }
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4) return;
+    closeLongPress();
+    drag.moved = true;
+    const deltaX = (event.clientX - drag.startX) / zoom;
+    const newStart = snapTime(drag.originalStart + deltaX, project.snap, project.bpm);
+    let targetTrackId = drag.originalTrackId;
+    const rows = scrollRef.current?.querySelectorAll<HTMLElement>('.track-row');
+    rows?.forEach((row) => {
+      const rect = row.getBoundingClientRect();
+      if (event.clientY >= rect.top && event.clientY <= rect.bottom) {
+        const id = row.dataset.trackId;
+        if (id) {
+          targetTrackId = id;
+        }
+      }
+    });
+    const original = findClipInProject(project, drag.clipId)?.clip;
+    const targetTrack = project.tracks.find((track) => track.id === targetTrackId);
+    if (original && targetTrack) {
+      if (original.kind === 'audio' && targetTrack.type !== 'audio') {
+        targetTrackId = drag.originalTrackId;
+      } else if (original.kind === 'midi' && targetTrack.type === 'audio') {
+        targetTrackId = drag.originalTrackId;
+      }
+    }
+    drag.targetTrackId = targetTrackId;
+    drag.newStart = newStart;
+    setDragPreview({ clipId: drag.clipId, targetTrackId, start: newStart });
+  };
+
+  const handleClipPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    closeLongPress();
+    if (longPressTriggered.current) { longPressTriggered.current = false; return; }
+    const drag = dragRef.current;
+    dragRef.current = null;
+    setDragPreview(null);
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture may already be released.
+    }
+    if (!drag) {
+      return;
+    }
+    if (drag.moved && (drag.targetTrackId !== drag.originalTrackId || Math.abs(drag.newStart - drag.originalStart) > 0.001)) {
+      moveClip(drag.clipId, drag.targetTrackId, drag.newStart);
+    } else {
+      const rect = event.currentTarget.getBoundingClientRect();
+      setPlayhead(snapTime(drag.originalStart + (event.clientX - rect.left) / zoom, project.snap, project.bpm));
+    }
+  };
+
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>, clip: Clip, left: boolean) => {
+    event.preventDefault();
+    event.stopPropagation();
+    selectClip(clip.id);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeRef.current = {
+      clipId: clip.id,
+      startX: event.clientX,
+      originalDuration: clip.duration,
+      newDuration: clip.duration,
+      originalStart: clip.start,
+      minStart: clip.kind === 'audio' ? Math.max(0, clip.start - clip.offset) : clip.start,
+      left,
+    };
+    setResizePreview({ clipId: clip.id, duration: clip.duration });
+  };
+
+  const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const resize = resizeRef.current;
+    if (!resize) {
+      return;
+    }
+    const delta = (event.clientX - resize.startX) / zoom;
+    const edge = resize.left ? resize.originalStart : resize.originalStart + resize.originalDuration;
+    const target = snapTime(edge + delta, project.snap, project.bpm);
+    const next = resize.left
+      ? resize.originalDuration - (clamp(target, resize.minStart, resize.originalStart + resize.originalDuration - 0.05) - resize.originalStart)
+      : Math.max(0.1, target - resize.originalStart);
+    resize.newDuration = next;
+    setResizePreview({ clipId: resize.clipId, duration: next });
+  };
+
+  const handleResizePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const resize = resizeRef.current;
+    resizeRef.current = null;
+    setResizePreview(null);
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture may already be released.
+    }
+    if (resize) {
+      if (resize.left) trimClipStart(resize.clipId, resize.originalStart + resize.originalDuration - resize.newDuration);
+      else resizeClip(resize.clipId, resize.newDuration);
+    }
+  };
+
+  return (
+    <section className="arrangement-panel">
+      <div className="arrangement-toolbar">
+        <div className="arrangement-title">
+          <span className="eyebrow">Session View</span>
+          <div className="arrangement-title-row">
+            <h2>Arrangement</h2>
+            <span className="track-count">{project.tracks.length} tracks</span>
+          </div>
+        </div>
+        <div className="arrangement-actions">
+          <button className="toolbar-button" onClick={() => addAudioTrack()}>
+            <AudioWaveform size={14} />
+            Audio
+          </button>
+          <button className="toolbar-button" onClick={() => addMidiTrack()}>
+            <Piano size={14} />
+            MIDI
+          </button>
+          <button className="toolbar-button" onClick={() => addDrumTrack()}>
+            <Drum size={14} />
+            Drums
+          </button>
+          <div className="zoom-control">
+            <button
+              className="icon-button subtle"
+              onClick={() => setZoom(zoom - 12)}
+              title="Zoom out"
+              aria-label="Zoom out"
+            >
+              <ZoomOut size={14} />
+            </button>
+            <input
+              type="range"
+              min={36}
+              max={220}
+              step={2}
+              value={zoom}
+              onChange={(event) => setZoom(Number(event.target.value))}
+              aria-label="Timeline zoom"
+            />
+            <button
+              className="icon-button subtle"
+              onClick={() => setZoom(zoom + 12)}
+              title="Zoom in"
+              aria-label="Zoom in"
+            >
+              <ZoomIn size={14} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="clip-edit-toolbar" aria-label="Audio clip editing">
+        <span>{audioClip ? `Editing: ${audioClip.name} · Click clip to place playhead` : 'Select an audio clip to edit'}</span>
+        <button className="mini-action" disabled={!audioClip} onClick={() => audioClip && splitAudioClip(audioClip.id, playhead)}>Split at playhead</button>
+        <button className="mini-action" disabled={!audioClip} onClick={() => setRangeStart(playhead)}>1. Set start</button>
+        <button className="mini-action" disabled={!audioClip} onClick={() => setRangeEnd(playhead)}>2. Set end</button>
+        <button className="mini-action" disabled={!audioClip || rangeStart === null || rangeEnd === null} onClick={() => {
+          if (audioClip && rangeStart !== null && rangeEnd !== null) silenceAudioRange(audioClip.id, rangeStart, rangeEnd);
+          setRangeStart(null); setRangeEnd(null);
+        }}>3. Silence</button>
+        {(rangeStart !== null || rangeEnd !== null) && <button className="mini-action" onClick={() => { setRangeStart(null); setRangeEnd(null); }}>Clear range</button>}
+        {rangeStart !== null && <span>Range: {rangeStart.toFixed(2)}s – {rangeEnd === null ? '…' : `${rangeEnd.toFixed(2)}s`}</span>}
+        {audioClip && <>
+          <label>Clip gain <input type="number" min="0" max="200" step="5" value={Math.round(audioClip.gain * 100)} onChange={(event) => setClipGain(audioClip.id, Number(event.target.value) / 100)} /> %</label>
+          <label>Fade in <input type="number" min="0" max={Math.min(5, audioClip.duration)} step="0.1" value={audioClip.fadeIn} onChange={(event) => setClipFade(audioClip.id, Number(event.target.value), audioClip.fadeOut)} /> s</label>
+          <label>Fade out <input type="number" min="0" max={Math.min(5, audioClip.duration)} step="0.1" value={audioClip.fadeOut} onChange={(event) => setClipFade(audioClip.id, audioClip.fadeIn, Number(event.target.value))} /> s</label>
+        </>}
+      </div>
+
+      <div className="arrangement-scroll" ref={scrollRef}>
+        <div className="timeline-content" style={{ width: `calc(var(--track-header-w) + ${timelineWidth}px)` }}>
+          <div className="ruler-row">
+            <div className="ruler-corner" style={{ width: 'var(--track-header-w)' }}>
+              <span>TIMELINE</span>
+              <span>{Math.round(zoom)} px/s</span>
+            </div>
+            <div
+              ref={rulerRef}
+              className="timeline-ruler"
+              style={{ width: timelineWidth }}
+              onPointerDown={handleRulerPointerDown}
+              onPointerMove={handleRulerPointerMove}
+              onPointerUp={handleRulerPointerUp}
+              onPointerCancel={handleRulerPointerUp}
+            >
+              {Array.from({ length: barCount }, (_, index) => (
+                <div
+                  key={index}
+                  className="ruler-bar"
+                  style={{ width: barDuration * zoom }}
+                >
+                  <span>{index + 1}</span>
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              ))}
+              <div
+                className="loop-region"
+                style={{
+                  left: project.loopStart * zoom,
+                  width: Math.max(12, (project.loopEnd - project.loopStart) * zoom),
+                }}
+              >
+                <div
+                  className="loop-handle start"
+                  onPointerDown={(event) => handleLoopPointerDown(event, 'start')}
+                  onPointerMove={handleLoopPointerMove}
+                  onPointerUp={handleLoopPointerUp}
+                  onPointerCancel={handleLoopPointerUp}
+                  title="Drag loop start"
+                />
+                <span>LOOP</span>
+                <div
+                  className="loop-handle end"
+                  onPointerDown={(event) => handleLoopPointerDown(event, 'end')}
+                  onPointerMove={handleLoopPointerMove}
+                  onPointerUp={handleLoopPointerUp}
+                  onPointerCancel={handleLoopPointerUp}
+                  title="Drag loop end"
+                />
+              </div>
+              <div className="ruler-playhead" style={{ left: playhead * zoom }} />
+            </div>
+          </div>
+
+          {project.tracks.map((track) => {
+            const isSelected = selectedTrackId === track.id;
+            const TrackIcon = track.type === 'audio' ? AudioWaveform : track.type === 'drum' ? Drum : Piano;
+            return (
+              <div
+                key={track.id}
+                className={`track-row ${isSelected ? 'is-selected' : ''}`}
+                data-track-id={track.id}
+                style={{ height: 'var(--track-row-h)' }}
+              >
+                <div
+                  className={`track-header ${isSelected ? 'is-selected' : ''}`}
+                  style={{ width: 'var(--track-header-w)', '--track-color': track.color } as CSSProperties}
+                  onPointerDown={(event) => {
+                    selectTrack(track.id);
+                    if (track.type !== 'audio' || event.pointerType !== 'touch' || (event.target as HTMLElement).closest('button, input')) return;
+                    closeLongPress();
+                    const { clientX, clientY } = event;
+                    longPressPoint.current = { x: clientX, y: clientY };
+                    longPressRef.current = window.setTimeout(() => { openTrackMenu(track.id, clientX, clientY); longPressRef.current = null; }, 600);
+                  }}
+                  onPointerMove={(event) => { const point = longPressPoint.current; if (point && Math.hypot(event.clientX - point.x, event.clientY - point.y) > 10) closeLongPress(); }}
+                  onPointerUp={closeLongPress}
+                  onPointerCancel={closeLongPress}
+                  onContextMenu={(event) => { if (track.type !== 'audio') return; event.preventDefault(); closeLongPress(); openTrackMenu(track.id, event.clientX, event.clientY); }}
+                >
+                  <div className="track-color-strip" />
+                  <div className="track-header-main">
+                    <div className="track-identity">
+                      <div className="track-icon">
+                        <TrackIcon size={14} />
+                      </div>
+                      <TrackNameInput trackId={track.id} name={track.name} onRename={renameTrack} />
+                    </div>
+                    <div className="track-meta">
+                      <span>{track.type === 'midi' ? track.instrument?.preset ?? 'Instrument' : track.type === 'drum' ? 'Beat Lab' : 'Audio'}</span>
+                      <span>{Math.round(track.volume * 100)}%</span>
+                    </div>
+                    <div className="track-controls">
+                      {track.type === 'audio' && <button className="track-tool" aria-label={`Actions for ${track.name}`} title="Track actions" onClick={(event) => { event.stopPropagation(); const rect = event.currentTarget.getBoundingClientRect(); openTrackMenu(track.id, rect.left, rect.bottom); }}><Ellipsis size={15} /></button>}
+                      <button
+                        className={`track-toggle ${track.mute ? 'is-mute' : ''}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggleMute(track.id);
+                        }}
+                        title="Mute track"
+                      >
+                        M
+                      </button>
+                      <button
+                        className={`track-toggle ${track.solo ? 'is-solo' : ''}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggleSolo(track.id);
+                        }}
+                        title="Solo track"
+                      >
+                        S
+                      </button>
+                      {track.type === 'audio' && (
+                        <button
+                          className={`track-toggle ${track.armed ? 'is-armed' : ''}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            toggleArm(track.id);
+                          }}
+                          title="Arm for recording"
+                        >
+                          <span className="arm-dot" />
+                        </button>
+                      )}
+                      <button
+                        className="track-tool"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          selectTrack(track.id);
+                          setBottomTab('fx');
+                        }}
+                        title="Open effects rack"
+                      >
+                        <SlidersHorizontal size={13} />
+                        <span>{track.plugins.length}</span>
+                      </button>
+                      <button
+                        className="track-tool"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          selectTrack(track.id);
+                          setBottomTab('automation');
+                        }}
+                        title="Open automation"
+                      >
+                        <Activity size={13} />
+                      </button>
+                      <button
+                        className="track-tool danger"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          removeTrack(track.id);
+                        }}
+                        title="Delete track"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className="track-lane"
+                  style={
+                    {
+                      width: timelineWidth,
+                      '--bar-width': `${barDuration * zoom}px`,
+                      '--beat-width': `${(barDuration * zoom) / 4}px`,
+                    } as CSSProperties
+                  }
+                  onPointerDown={handleLanePointerDown}
+                >
+                  <div
+                    className="lane-loop-region"
+                    style={{
+                      left: project.loopStart * zoom,
+                      width: Math.max(12, (project.loopEnd - project.loopStart) * zoom),
+                    }}
+                  />
+                  {selectedTrackId === track.id && rangeStart !== null && rangeEnd !== null && <div className="edit-range" style={{ left: Math.min(rangeStart, rangeEnd) * zoom, width: Math.abs(rangeEnd - rangeStart) * zoom }} />}
+                  {isRecording && recordingTrackId === track.id && recordingStartPosition !== null && <RecordingPreview start={recordingStartPosition} zoom={zoom} />}
+                  {track.clips.map((clip) => {
+                    const isDragSource = dragPreview?.clipId === clip.id;
+                    const isSameTrackPreview = Boolean(isDragSource && dragPreview?.targetTrackId === track.id);
+                    const displayStart = resizeRef.current?.clipId === clip.id && resizeRef.current.left && resizePreview
+                      ? clip.start + clip.duration - resizePreview.duration
+                      : isSameTrackPreview && dragPreview ? dragPreview.start : clip.start;
+                    return (
+                      <ClipView
+                        key={clip.id}
+                        clip={clip}
+                        track={track}
+                        displayStart={displayStart}
+                        displayDuration={resizePreview?.clipId === clip.id ? resizePreview.duration : clip.duration}
+                        selected={selectedClipId === clip.id}
+                        dragging={Boolean(isDragSource && !isSameTrackPreview)}
+                        isPreview={isSameTrackPreview}
+                        zoom={zoom}
+                        onPointerDown={handleClipPointerDown}
+                        onPointerMove={handleClipPointerMove}
+                        onPointerUp={handleClipPointerUp}
+                        onContextMenu={(event, item, owner) => { if (item.kind !== 'audio') return; event.preventDefault(); event.stopPropagation(); closeLongPress(); selectClip(item.id); openTrackMenu(owner.id, event.clientX, event.clientY); }}
+                        onResizePointerDown={(event, item) => startResize(event, item, false)}
+                        onTrimPointerDown={(event, item) => startResize(event, item, true)}
+                        onResizePointerMove={handleResizePointerMove}
+                        onResizePointerUp={handleResizePointerUp}
+                        fadePreview={fadePreview} onFadeStart={startFade} onFadeMove={moveFade} onFadeEnd={endFade} onFadeKey={fadeKey}
+                      />
+                    );
+                  })}
+                  {dragPreview?.targetTrackId === track.id &&
+                    draggedClipInfo &&
+                    draggedClipInfo.track.id !== track.id && (
+                    <ClipView
+                      clip={draggedClipInfo.clip}
+                      track={track}
+                      displayStart={dragPreview.start}
+                      displayDuration={draggedClipInfo.clip.duration}
+                      selected
+                      dragging={false}
+                      isPreview
+                      zoom={zoom}
+                      onPointerDown={handleClipPointerDown}
+                      onPointerMove={handleClipPointerMove}
+                      onPointerUp={handleClipPointerUp}
+                      onContextMenu={(event, item, owner) => { if (item.kind !== 'audio') return; event.preventDefault(); event.stopPropagation(); closeLongPress(); selectClip(item.id); openTrackMenu(owner.id, event.clientX, event.clientY); }}
+                      onResizePointerDown={(event, item) => startResize(event, item, false)}
+                      onTrimPointerDown={(event, item) => startResize(event, item, true)}
+                      onResizePointerMove={handleResizePointerMove}
+                      onResizePointerUp={handleResizePointerUp}
+                      fadePreview={fadePreview} onFadeStart={startFade} onFadeMove={moveFade} onFadeEnd={endFade} onFadeKey={fadeKey}
+                    />
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {project.tracks.length === 0 && (
+            <div className="empty-arrangement" style={{ width: `calc(var(--track-header-w) + ${timelineWidth}px)` }}>
+              <div className="empty-arrangement-card">
+                <div className="empty-arrangement-icon">
+                  <AudioWaveform size={24} />
+                </div>
+                <strong>Your session is empty</strong>
+                <span>Add an audio track, a MIDI instrument, or a Beat Lab drum track to begin.</span>
+                <div className="empty-arrangement-actions">
+                  <button className="mini-action primary" onClick={() => addAudioTrack()}>
+                    <Plus size={13} /> Audio track
+                  </button>
+                  <button className="mini-action" onClick={() => addMidiTrack()}>
+                    <Piano size={13} /> MIDI track
+                  </button>
+                  <button className="mini-action" onClick={() => addDrumTrack()}>
+                    <Drum size={13} /> Drum track
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="playhead" style={{ left: `calc(var(--track-header-w) + ${playhead * zoom}px)` }}>
+            <div className="playhead-cap" />
+          </div>
+        </div>
+      </div>
+      {trackMenu && <>
+        <div className="track-menu-backdrop" onClick={() => setTrackMenu(null)} />
+        <div className="track-context-menu" style={{ left: trackMenu.x, top: trackMenu.y }} role="menu" aria-label="Track actions">
+          <strong>Audio track</strong>
+          <button role="menuitem" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); void reduceTrackNoise(id); }}>Reduce background noise</button>
+          <small>Gentle noise gate · reversible with Undo</small>
+        </div>
+      </>}
+    </section>
+  );
+}
