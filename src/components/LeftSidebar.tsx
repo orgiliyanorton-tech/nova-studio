@@ -367,9 +367,9 @@ export function LeftSidebar() {
             <input
               ref={audioInputRef}
               type="file"
-              accept="audio/*,.wav,.mp3,.ogg,.m4a,.aac,.flac"
+              accept="audio/*"
               multiple
-              hidden
+              style={{ position: 'fixed', left: '-9999px', width: '1px', height: '1px', opacity: 0 }}
               onChange={(event) => {
                 if (event.target.files) {
                   void handleAudioFiles(event.target.files);
@@ -380,8 +380,8 @@ export function LeftSidebar() {
             <input
               ref={projectInputRef}
               type="file"
-              accept=".json,.nova.json,application/json"
-              hidden
+              accept=".json,application/json"
+              style={{ position: 'fixed', left: '-9999px', width: '1px', height: '1px', opacity: 0 }}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (file) {
