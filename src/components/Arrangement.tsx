@@ -79,32 +79,90 @@ function RecordingPreview({ start, zoom }: { start: number; zoom: number }) {
   );
 }
 
-function ClipWaveform({ clip }: { clip: AudioClip }) {
+const WAVEFORM_BAR_PX = 3;
+
+function ClipWaveform({
+  clip,
+  displayOffset,
+  displayDuration,
+  zoom,
+}: {
+  clip: AudioClip;
+  displayOffset: number;
+  displayDuration: number;
+  zoom: number;
+}) {
   const buffer = engine.getBuffer(clip.bufferId);
   let waveform = buffer ? waveformCache.get(buffer) : undefined;
   if (buffer && !waveform) {
-    waveform = computeWaveform(buffer);
+    const targetBuckets = Math.min(24000, Math.max(2048, Math.ceil(buffer.duration * 120)));
+    waveform = computeWaveform(buffer, targetBuckets);
     waveformCache.set(buffer, waveform);
   }
-  const bars = waveform && buffer ? Array.from({ length: 160 }, (_, index) => {
-    const start = Math.floor((clip.offset + clip.duration * index / 160) / buffer.duration * waveform!.length);
-    const end = Math.ceil((clip.offset + clip.duration * (index + 1) / 160) / buffer.duration * waveform!.length);
+
+  const pxWidth = Math.max(1, displayDuration * zoom);
+  const offsetPx = Math.max(0, displayOffset * zoom);
+
+  if (!waveform || !buffer || buffer.duration <= 0) {
+    return null;
+  }
+
+  const fullPx = Math.max(1, buffer.duration * zoom);
+  const totalBars = Math.max(1, Math.ceil(fullPx / WAVEFORM_BAR_PX));
+  const firstBar = Math.max(0, Math.floor(offsetPx / WAVEFORM_BAR_PX));
+  const lastBar = Math.min(totalBars - 1, Math.ceil((offsetPx + pxWidth) / WAVEFORM_BAR_PX));
+  const gainScale = clamp(clip.gain, 0, 2);
+
+  const lines = [];
+  for (let bar = firstBar; bar <= lastBar; bar += 1) {
+    const barStartSec = (bar * WAVEFORM_BAR_PX) / zoom;
+    const barEndSec = ((bar + 1) * WAVEFORM_BAR_PX) / zoom;
+    const startIdx = Math.floor((barStartSec / buffer.duration) * waveform.length);
+    const endIdx = Math.max(startIdx + 1, Math.ceil((barEndSec / buffer.duration) * waveform.length));
     let peak = 0;
-    for (let position = Math.max(0, start); position < Math.min(waveform!.length, end); position += 1) {
-      peak = Math.max(peak, waveform![position]);
+    const clampedStart = Math.max(0, startIdx);
+    const clampedEnd = Math.min(waveform.length, endIdx);
+    for (let pos = clampedStart; pos < clampedEnd; pos += 1) {
+      if (waveform[pos] > peak) {
+        peak = waveform[pos];
+      }
     }
-    return peak * Math.min(1, clip.gain);
-  }) : [];
+    const amp = Math.min(1, peak * gainScale) * 48;
+    const x = bar * WAVEFORM_BAR_PX + WAVEFORM_BAR_PX * 0.5;
+    lines.push(
+      <line
+        key={bar}
+        x1={x}
+        x2={x}
+        y1={50 - Math.max(0.8, amp)}
+        y2={50 + Math.max(0.8, amp)}
+        vectorEffect="non-scaling-stroke"
+      />,
+    );
+  }
+
   return (
-    <svg className="clip-waveform" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true">
-      {bars.map((value, index) => (
-        <line key={index} x1={index + 0.5} x2={index + 0.5} y1={50 - value * 50} y2={50 + value * 50} />
-      ))}
+    <svg
+      className="clip-waveform"
+      style={{ width: `${pxWidth}px` }}
+      viewBox={`${offsetPx} 0 ${pxWidth} 100`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {lines}
     </svg>
   );
 }
 
-function ClipMidiPreview({ clip }: { clip: MidiClip }) {
+function ClipMidiPreview({
+  clip,
+  displayDuration,
+  zoom,
+}: {
+  clip: MidiClip;
+  displayDuration: number;
+  zoom: number;
+}) {
   if (clip.notes.length === 0) {
     return <div className="clip-empty-notes">Empty MIDI region</div>;
   }
@@ -114,21 +172,25 @@ function ClipMidiPreview({ clip }: { clip: MidiClip }) {
   const range = Math.max(1, maxPitch - minPitch);
   return (
     <div className="clip-midi-preview" aria-hidden="true">
-      {clip.notes.slice(0, 180).map((note) => {
-        const left = clamp((note.start / Math.max(0.01, clip.duration)) * 100, 0, 100);
-        const width = clamp((note.duration / Math.max(0.01, clip.duration)) * 100, 1.2, 100 - left);
-        const bottom = ((note.pitch - minPitch) / range) * 78 + 4;
-        return (
-          <span
-            key={note.id}
-            style={{
-              left: `${left}%`,
-              width: `${width}%`,
-              bottom: `${bottom}%`,
-            }}
-          />
-        );
-      })}
+      {clip.notes
+        .filter((note) => note.start < displayDuration)
+        .slice(0, 180)
+        .map((note) => {
+          const leftPx = Math.max(0, note.start * zoom);
+          const visibleDur = Math.max(0, Math.min(note.duration, displayDuration - note.start));
+          const widthPx = Math.max(2, visibleDur * zoom);
+          const bottom = ((note.pitch - minPitch) / range) * 78 + 4;
+          return (
+            <span
+              key={note.id}
+              style={{
+                left: `${leftPx}px`,
+                width: `${widthPx}px`,
+                bottom: `${bottom}%`,
+              }}
+            />
+          );
+        })}
     </div>
   );
 }
@@ -138,6 +200,7 @@ interface ClipViewProps {
   track: Track;
   displayStart: number;
   displayDuration: number;
+  displayOffset: number;
   selected: boolean;
   dragging: boolean;
   isPreview?: boolean;
@@ -162,6 +225,7 @@ function ClipView({
   track,
   displayStart,
   displayDuration,
+  displayOffset,
   selected,
   dragging,
   isPreview = false,
@@ -204,12 +268,17 @@ function ClipView({
         <span>{clip.name}</span>
         {clip.kind === 'audio' && clip.loopId && <em>LOOP</em>}
       </div>
-      {clip.kind === 'audio' ? <ClipWaveform clip={clip} /> : <ClipMidiPreview clip={clip} />}
+      {clip.kind === 'audio' ? (
+        <ClipWaveform clip={clip} displayOffset={displayOffset} displayDuration={displayDuration} zoom={zoom} />
+      ) : (
+        <ClipMidiPreview clip={clip} displayDuration={displayDuration} zoom={zoom} />
+      )}
       {clip.kind === 'audio' && (() => {
-        const fadeIn = fadePreview?.clipId === clip.id ? fadePreview.fadeIn : clip.fadeIn;
-        const fadeOut = fadePreview?.clipId === clip.id ? fadePreview.fadeOut : clip.fadeOut;
-        const inPercent = clamp(fadeIn / clip.duration * 100, 0, 100);
-        const outPercent = clamp(fadeOut / clip.duration * 100, 0, 100);
+        const safeDuration = Math.max(0.05, displayDuration);
+        const fadeIn = Math.min(safeDuration, fadePreview?.clipId === clip.id ? fadePreview.fadeIn : clip.fadeIn);
+        const fadeOut = Math.min(safeDuration, fadePreview?.clipId === clip.id ? fadePreview.fadeOut : clip.fadeOut);
+        const inPercent = clamp((fadeIn / safeDuration) * 100, 0, 100);
+        const outPercent = clamp((fadeOut / safeDuration) * 100, 0, 100);
         return <>
           <svg className="clip-fade-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             {fadeIn > 0 && <path d={`M 0 100 L ${inPercent} 0`} />}
@@ -343,6 +412,7 @@ export function Arrangement() {
     newDuration: number;
     originalStart: number;
     minStart: number;
+    maxDuration: number;
     left: boolean;
   } | null>(null);
   const seekRef = useRef<{ pointerId: number; clientX: number; frame: number; lastTimestamp: number; lastTime: number | null } | null>(null);
@@ -352,7 +422,7 @@ export function Arrangement() {
   const longPressTriggered = useRef(false);
   const loopDragRef = useRef<'start' | 'end' | null>(null);
   const [dragPreview, setDragPreview] = useState<{ clipId: string; targetTrackId: string; start: number } | null>(null);
-  const [resizePreview, setResizePreview] = useState<{ clipId: string; duration: number } | null>(null);
+  const [resizePreview, setResizePreview] = useState<{ clipId: string; duration: number; left: boolean } | null>(null);
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [rangeEnd, setRangeEnd] = useState<number | null>(null);
   const [fadePreview, setFadePreview] = useState<{ clipId: string; fadeIn: number; fadeOut: number } | null>(null);
@@ -691,6 +761,13 @@ export function Arrangement() {
     event.stopPropagation();
     selectClip(clip.id);
     event.currentTarget.setPointerCapture(event.pointerId);
+    const bufferDuration = clip.kind === 'audio' ? engine.getBuffer(clip.bufferId)?.duration : undefined;
+    const maxDuration =
+      clip.kind === 'audio'
+        ? bufferDuration
+          ? Math.max(0.05, bufferDuration - clip.offset)
+          : 64
+        : 128;
     resizeRef.current = {
       clipId: clip.id,
       startX: event.clientX,
@@ -698,9 +775,10 @@ export function Arrangement() {
       newDuration: clip.duration,
       originalStart: clip.start,
       minStart: clip.kind === 'audio' ? Math.max(0, clip.start - clip.offset) : clip.start,
+      maxDuration,
       left,
     };
-    setResizePreview({ clipId: clip.id, duration: clip.duration });
+    setResizePreview({ clipId: clip.id, duration: clip.duration, left });
   };
 
   const handleResizePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -713,9 +791,9 @@ export function Arrangement() {
     const target = snapTime(edge + delta, project.snap, project.bpm);
     const next = resize.left
       ? resize.originalDuration - (clamp(target, resize.minStart, resize.originalStart + resize.originalDuration - 0.05) - resize.originalStart)
-      : Math.max(0.1, target - resize.originalStart);
+      : clamp(target - resize.originalStart, 0.05, resize.maxDuration);
     resize.newDuration = next;
-    setResizePreview({ clipId: resize.clipId, duration: next });
+    setResizePreview({ clipId: resize.clipId, duration: next, left: resize.left });
   };
 
   const handleResizePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1135,16 +1213,23 @@ export function Arrangement() {
                   {track.clips.map((clip) => {
                     const isDragSource = dragPreview?.clipId === clip.id;
                     const isSameTrackPreview = Boolean(isDragSource && dragPreview?.targetTrackId === track.id);
-                    const displayStart = resizeRef.current?.clipId === clip.id && resizeRef.current.left && resizePreview
-                      ? clip.start + clip.duration - resizePreview.duration
-                      : isSameTrackPreview && dragPreview ? dragPreview.start : clip.start;
+                    const isResizingThis = resizePreview?.clipId === clip.id;
+                    const displayDuration = isResizingThis ? resizePreview.duration : clip.duration;
+                    const leftTrimDelta = isResizingThis && resizePreview.left ? clip.duration - displayDuration : 0;
+                    const displayStart = isResizingThis && resizePreview.left
+                      ? clip.start + leftTrimDelta
+                      : isSameTrackPreview && dragPreview
+                        ? dragPreview.start
+                        : clip.start;
+                    const displayOffset = clip.kind === 'audio' ? clip.offset + leftTrimDelta : 0;
                     return (
                       <ClipView
                         key={clip.id}
                         clip={clip}
                         track={track}
                         displayStart={displayStart}
-                        displayDuration={resizePreview?.clipId === clip.id ? resizePreview.duration : clip.duration}
+                        displayDuration={displayDuration}
+                        displayOffset={displayOffset}
                         selected={selectedClipId === clip.id}
                         dragging={Boolean(isDragSource && !isSameTrackPreview)}
                         isPreview={isSameTrackPreview}
@@ -1169,6 +1254,7 @@ export function Arrangement() {
                       track={track}
                       displayStart={dragPreview.start}
                       displayDuration={draggedClipInfo.clip.duration}
+                      displayOffset={draggedClipInfo.clip.kind === 'audio' ? draggedClipInfo.clip.offset : 0}
                       selected
                       dragging={false}
                       isPreview

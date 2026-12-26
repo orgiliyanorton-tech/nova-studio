@@ -1672,19 +1672,20 @@ select:focus-visible,
 
 .clip-waveform {
   position: absolute;
-  right: 8px;
   bottom: 6px;
-  left: 8px;
-  width: calc(100% - 16px);
-  height: 32px;
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  opacity: 0.92;
+  left: 0;
+  height: 34px;
+  display: block;
+  opacity: 0.94;
   pointer-events: none;
 }
 
-.clip-waveform line { stroke: rgba(255, 255, 255, 0.74); stroke-width: 0.65; }
+.clip-waveform line {
+  stroke: rgba(255, 255, 255, 0.8);
+  stroke-width: 1.7px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
 
 .clip-waveform span {
   flex: 1;
@@ -1696,9 +1697,10 @@ select:focus-visible,
 .clip-midi-preview {
   position: absolute;
   top: 26px;
-  right: 8px;
+  right: 0;
   bottom: 5px;
-  left: 8px;
+  left: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 

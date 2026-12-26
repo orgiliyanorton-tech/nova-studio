@@ -1463,20 +1463,27 @@ export const useStudio = create<StudioState>((set, get) => ({
   },
 
   resizeClip: (clipId, duration) => {
-    commitProject(
+    const next = commitProject(
       get,
       set,
       (project) =>
         mapClip(project, clipId, (clip) => {
           if (clip.kind === 'audio') {
             const buffer = engine.getBuffer(clip.bufferId);
-            const maxDuration = buffer ? Math.max(0.1, buffer.duration - clip.offset) : 64;
-            return { ...clip, duration: clamp(duration, 0.1, maxDuration) };
+            const maxDuration = buffer ? Math.max(0.05, buffer.duration - clip.offset) : 64;
+            const nextDuration = clamp(duration, 0.05, maxDuration);
+            return {
+              ...clip,
+              duration: nextDuration,
+              fadeIn: Math.min(clip.fadeIn, nextDuration),
+              fadeOut: Math.min(clip.fadeOut, nextDuration),
+            };
           }
-          return { ...clip, duration: clamp(duration, 0.1, 128) };
+          return { ...clip, duration: clamp(duration, 0.05, 128) };
         }),
       { sync: 'none' },
     );
+    if (get().isPlaying) void engine.seek(next, engine.getPosition());
   },
 
   trimClipStart: (clipId, start) => {
