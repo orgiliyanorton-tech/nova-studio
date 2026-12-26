@@ -688,6 +688,13 @@ select:focus-visible,
   display: none;
 }
 
+@media (min-width: 901px) {
+  .chip-row {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+
 .filter-chip {
   flex-shrink: 0;
   height: 26px;
