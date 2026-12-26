@@ -4,7 +4,7 @@ import { INSTRUMENT_PRESETS, VOCAL_CHAINS } from '../constants';
 import { useStudio } from '../store/useStudio';
 import type { PluginType } from '../types';
 import { Knob } from './controls';
-import { PluginCard } from './PluginCard';
+import { PluginChainList } from './PluginCard';
 import { VocalAssistant } from './VocalAssistant';
 
 export function FxRack() {
@@ -17,6 +17,7 @@ export function FxRack() {
   const togglePlugin = useStudio((state) => state.togglePlugin);
   const updatePluginParam = useStudio((state) => state.updatePluginParam);
   const movePlugin = useStudio((state) => state.movePlugin);
+  const reorderPlugin = useStudio((state) => state.reorderPlugin);
   const applyVocalChain = useStudio((state) => state.applyVocalChain);
   const setTrackInstrument = useStudio((state) => state.setTrackInstrument);
   const updateInstrument = useStudio((state) => state.updateInstrument);
@@ -257,27 +258,17 @@ export function FxRack() {
           </article>
         )}
 
-        <div className="plugin-chain">
-          {track.plugins.map((plugin) => (
-            <PluginCard
-              key={plugin.id}
-              plugin={plugin}
-              onToggle={() => togglePlugin('track', plugin.id, track.id)}
-              onRemove={() => removePlugin('track', plugin.id, track.id)}
-              onMove={(direction) => movePlugin('track', plugin.id, direction, track.id)}
-              onParam={(key, value) => updatePluginParam('track', plugin.id, key, value, track.id)}
-            />
-          ))}
-          {track.plugins.length === 0 && (
-            <div className="empty-chain">
-              <div className="empty-chain-icon">
-                <Sparkles size={22} />
-              </div>
-              <strong>No insert effects yet</strong>
-              <span>Choose an effect from “Add effect…” to shape this track’s tone, space and dynamics.</span>
-            </div>
-          )}
-        </div>
+        <PluginChainList
+          plugins={track.plugins}
+          scopeKey={track.id}
+          emptyTitle="No insert effects yet"
+          emptyDescription="Choose an effect from “Add effect…” to shape this track’s tone, space and dynamics."
+          onToggle={(pluginId) => togglePlugin('track', pluginId, track.id)}
+          onRemove={(pluginId) => removePlugin('track', pluginId, track.id)}
+          onMove={(pluginId, direction) => movePlugin('track', pluginId, direction, track.id)}
+          onReorder={(fromIndex, toIndex) => reorderPlugin('track', fromIndex, toIndex, track.id)}
+          onParam={(pluginId, key, value) => updatePluginParam('track', pluginId, key, value, track.id)}
+        />
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import { AudioWaveform, Drum, Gauge, Piano, Sparkles, Wand2 } from 'lucide-react
 import { engine } from '../audio/engine';
 import { gainToDb } from '../constants';
 import { useStudio } from '../store/useStudio';
-import { Knob, LevelMeter, VerticalFader } from './controls';
+import { LevelMeter, VerticalFader } from './controls';
 
 function formatDb(volume: number): string {
   const db = gainToDb(volume);
@@ -71,7 +71,7 @@ export function Mixer() {
           <h3>Mixer</h3>
         </div>
         <div className="panel-heading-actions">
-          <span className="panel-hint">Drag faders · double-click pan knobs to center</span>
+          <span className="panel-hint">Drag faders · double-click pan or dB to reset</span>
           <button className="mini-action primary" onClick={autoMix}>
             <Wand2 size={13} />
             Auto Mix
@@ -89,37 +89,53 @@ export function Mixer() {
               style={{ '--track-color': track.color } as CSSProperties}
               onClick={() => selectTrack(track.id)}
             >
-              <div className="channel-top">
+              <div className="channel-header-inline">
                 <div className="channel-icon">
-                  <TrackIcon size={13} />
+                  <TrackIcon size={12} />
                 </div>
-                <strong title={track.name}>{track.name}</strong>
-                <span>{track.type === 'midi' ? 'MIDI' : track.type === 'drum' ? 'DRUM' : 'AUDIO'}</span>
+                <div className="channel-title-col">
+                  <strong title={track.name}>{track.name}</strong>
+                  <span>{track.type === 'midi' ? 'MIDI' : track.type === 'drum' ? 'DRUM' : 'AUDIO'}</span>
+                </div>
               </div>
-              <Knob
-                value={track.pan}
-                min={-1}
-                max={1}
-                step={0.01}
-                label="Pan"
-                size={38}
-                accent={track.color}
-                formatValue={panLabel}
-                onChange={(value) => setTrackPan(track.id, value)}
-                onReset={() => setTrackPan(track.id, 0)}
-              />
+
+              <div className="channel-pan-box" onPointerDown={(event) => event.stopPropagation()}>
+                <div className="channel-pan-head">
+                  <span>PAN</span>
+                  <strong
+                    onDoubleClick={() => setTrackPan(track.id, 0)}
+                    title="Double-click to center pan"
+                  >
+                    {panLabel(track.pan)}
+                  </strong>
+                </div>
+                <input
+                  type="range"
+                  className="channel-pan-slider"
+                  min={-1}
+                  max={1}
+                  step={0.01}
+                  value={track.pan}
+                  onChange={(event) => setTrackPan(track.id, Number(event.target.value))}
+                  onDoubleClick={() => setTrackPan(track.id, 0)}
+                  aria-label={`${track.name} pan`}
+                  title="Pan · Double-click to center"
+                />
+              </div>
+
               <div className="channel-fader-row">
                 <VerticalFader
                   value={track.volume}
                   min={0}
                   max={1.5}
-                  height={96}
+                  height={94}
                   accent={track.color}
                   label={`${track.name} volume`}
                   onChange={(value) => setTrackVolume(track.id, value)}
                 />
                 <LevelMeter level={levels[track.id] ?? 0} />
               </div>
+
               <div
                 className="channel-db"
                 onDoubleClick={(event) => {
@@ -130,6 +146,7 @@ export function Mixer() {
               >
                 {formatDb(track.volume)}
               </div>
+
               <div className="channel-buttons">
                 <button
                   className={`mix-button ${track.mute ? 'is-mute' : ''}`}
@@ -169,26 +186,35 @@ export function Mixer() {
         })}
 
         <article className="channel-strip master-strip" onClick={() => setBottomTab('master')}>
-          <div className="channel-top">
+          <div className="channel-header-inline">
             <div className="channel-icon master-icon">
-              <Gauge size={14} />
+              <Gauge size={13} />
             </div>
-            <strong>Master</strong>
-            <span>OUTPUT</span>
+            <div className="channel-title-col">
+              <strong>Master</strong>
+              <span>STEREO OUT</span>
+            </div>
           </div>
-          <div className="master-badge">STEREO</div>
+
+          <div className="master-strip-status">
+            <span className="master-badge">
+              {project.masterPlugins.filter((plugin) => plugin.enabled).length} FX ACTIVE
+            </span>
+          </div>
+
           <div className="channel-fader-row">
             <VerticalFader
               value={project.masterVolume}
               min={0}
               max={1.5}
-              height={96}
+              height={94}
               accent="#22c55e"
               label="Master volume"
               onChange={setMasterVolume}
             />
             <LevelMeter level={masterLevel} />
           </div>
+
           <div
             className="channel-db"
             onDoubleClick={(event) => {
@@ -199,6 +225,7 @@ export function Mixer() {
           >
             {formatDb(project.masterVolume)}
           </div>
+
           <button
             className="mini-action primary master-open"
             onClick={(event) => {
@@ -206,7 +233,7 @@ export function Mixer() {
               setBottomTab('master');
             }}
           >
-            <Gauge size={13} />
+            <Gauge size={12} />
             Mastering
           </button>
         </article>

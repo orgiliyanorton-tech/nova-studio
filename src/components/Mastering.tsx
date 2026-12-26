@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Gauge, Plus, Power, Sparkles, Wand2 } from 'lucide-react';
+import { Gauge, Plus, Power, Wand2 } from 'lucide-react';
 import { engine } from '../audio/engine';
 import { PLUGIN_LIST } from '../audio/pluginDefs';
 import { MASTER_PRESETS, gainToDb } from '../constants';
 import { useStudio } from '../store/useStudio';
 import type { PluginType } from '../types';
 import { Knob, LevelMeter } from './controls';
-import { PluginCard } from './PluginCard';
+import { PluginChainList } from './PluginCard';
 
 export function Mastering() {
   const project = useStudio((state) => state.project);
@@ -16,6 +16,7 @@ export function Mastering() {
   const togglePlugin = useStudio((state) => state.togglePlugin);
   const updatePluginParam = useStudio((state) => state.updatePluginParam);
   const movePlugin = useStudio((state) => state.movePlugin);
+  const reorderPlugin = useStudio((state) => state.reorderPlugin);
   const setMasterVolume = useStudio((state) => state.setMasterVolume);
   const [level, setLevel] = useState(0);
   const [activePreset, setActivePreset] = useState<string | null>(null);
@@ -149,27 +150,18 @@ export function Mastering() {
           </div>
         </aside>
 
-        <div className="plugin-chain master-chain">
-          {project.masterPlugins.map((plugin) => (
-            <PluginCard
-              key={plugin.id}
-              plugin={plugin}
-              onToggle={() => togglePlugin('master', plugin.id)}
-              onRemove={() => removePlugin('master', plugin.id)}
-              onMove={(direction) => movePlugin('master', plugin.id, direction)}
-              onParam={(key, value) => updatePluginParam('master', plugin.id, key, value)}
-            />
-          ))}
-          {project.masterPlugins.length === 0 && (
-            <div className="empty-chain">
-              <div className="empty-chain-icon">
-                <Sparkles size={22} />
-              </div>
-              <strong>Your master bus is clean</strong>
-              <span>Add a processor or choose a mastering preset to finish your mix.</span>
-            </div>
-          )}
-        </div>
+        <PluginChainList
+          plugins={project.masterPlugins}
+          scopeKey="master"
+          className="master-chain"
+          emptyTitle="Your master bus is clean"
+          emptyDescription="Add a processor or choose a mastering preset to finish your mix."
+          onToggle={(pluginId) => togglePlugin('master', pluginId)}
+          onRemove={(pluginId) => removePlugin('master', pluginId)}
+          onMove={(pluginId, direction) => movePlugin('master', pluginId, direction)}
+          onReorder={(fromIndex, toIndex) => reorderPlugin('master', fromIndex, toIndex)}
+          onParam={(pluginId, key, value) => updatePluginParam('master', pluginId, key, value)}
+        />
       </div>
     </div>
   );

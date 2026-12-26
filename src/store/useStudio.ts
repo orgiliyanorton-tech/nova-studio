@@ -161,6 +161,7 @@ interface StudioState {
     trackId?: string,
   ) => void;
   movePlugin: (target: 'track' | 'master', pluginId: string, direction: -1 | 1, trackId?: string) => void;
+  reorderPlugin: (target: 'track' | 'master', fromIndex: number, toIndex: number, trackId?: string) => void;
   applyMasterPreset: (presetName: string) => void;
   applyVocalChain: (chainName: string, trackId?: string) => void;
   applyDetectedTuning: (trackId: string, key: string, scale: string) => void;
@@ -1905,6 +1906,43 @@ export const useStudio = create<StudioState>((set, get) => ({
       get,
       set,
       (project) => mapTrack(project, id, (track) => ({ ...track, plugins: move(track.plugins) })),
+      { sync: 'graph' },
+    );
+  },
+
+  reorderPlugin: (target, fromIndex, toIndex, trackId) => {
+    const reorder = (plugins: PluginInstance[]) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= plugins.length ||
+        toIndex >= plugins.length
+      ) {
+        return plugins;
+      }
+      const next = [...plugins];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    };
+    if (target === 'master') {
+      commitProject(
+        get,
+        set,
+        (project) => ({ ...project, masterPlugins: reorder(project.masterPlugins) }),
+        { sync: 'graph' },
+      );
+      return;
+    }
+    const id = trackId ?? get().selectedTrackId;
+    if (!id) {
+      return;
+    }
+    commitProject(
+      get,
+      set,
+      (project) => mapTrack(project, id, (track) => ({ ...track, plugins: reorder(track.plugins) })),
       { sync: 'graph' },
     );
   },

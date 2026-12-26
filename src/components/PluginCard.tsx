@@ -1,104 +1,501 @@
-import type { CSSProperties } from 'react';
-import { ChevronDown, ChevronUp, GripVertical, Power, X } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  ChevronDown,
+  Cpu,
+  Filter,
+  Flame,
+  Gauge,
+  GripVertical,
+  Mic,
+  MoveHorizontal,
+  Power,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Timer,
+  Trash2,
+  VolumeX,
+  Waves,
+  Zap,
+} from 'lucide-react';
 import { PLUGIN_DEFINITIONS, formatParamValue } from '../audio/pluginDefs';
-import type { PluginInstance } from '../types';
+import type { PluginInstance, PluginType } from '../types';
 import { Knob } from './controls';
+
+function getPluginIcon(type: PluginType) {
+  switch (type) {
+    case 'eq':
+    case 'parametricEq':
+    case 'vocalEq':
+      return SlidersHorizontal;
+    case 'compressor':
+    case 'vocalComp':
+      return Gauge;
+    case 'reverb':
+    case 'studioReverb':
+      return Sparkles;
+    case 'delay':
+      return Timer;
+    case 'chorus':
+      return Waves;
+    case 'distortion':
+      return Flame;
+    case 'filter':
+      return Filter;
+    case 'bitcrusher':
+      return Cpu;
+    case 'maximizer':
+      return Zap;
+    case 'deesser':
+      return ShieldCheck;
+    case 'noiseGate':
+      return VolumeX;
+    case 'stereoWidth':
+      return MoveHorizontal;
+    case 'autotune':
+      return Mic;
+  }
+}
 
 interface PluginCardProps {
   plugin: PluginInstance;
+  index: number;
+  expanded: boolean;
+  isDragging?: boolean;
+  dropHint?: 'before' | 'after' | null;
+  onToggleExpand: () => void;
   onToggle: () => void;
   onRemove: () => void;
   onMove: (direction: -1 | 1) => void;
   onParam: (key: string, value: number) => void;
+  onDragHandleDown?: (event: ReactPointerEvent<HTMLElement>, index: number, fromHandle: boolean) => void;
 }
 
-export function PluginCard({ plugin, onToggle, onRemove, onMove, onParam }: PluginCardProps) {
+export function PluginCard({
+  plugin,
+  index,
+  expanded,
+  isDragging = false,
+  dropHint = null,
+  onToggleExpand,
+  onToggle,
+  onRemove,
+  onMove,
+  onParam,
+  onDragHandleDown,
+}: PluginCardProps) {
   const definition = PLUGIN_DEFINITIONS[plugin.type];
+  const Icon = getPluginIcon(plugin.type);
+
+  const summaryPreview = definition.params
+    .slice(0, 3)
+    .map((param) => {
+      const raw = plugin.params[param.key] ?? param.defaultValue;
+      if (param.options) {
+        const opt = param.options.find((item) => item.value === raw);
+        return `${param.label}: ${opt?.label ?? raw}`;
+      }
+      return `${param.label}: ${formatParamValue(raw, param.unit)}`;
+    })
+    .join(' · ');
+
   return (
     <article
-      className={`plugin-card ${plugin.enabled ? '' : 'is-bypassed'}`}
+      data-layer-index={index}
+      className={[
+        'plugin-layer',
+        expanded ? 'is-expanded' : '',
+        plugin.enabled ? '' : 'is-bypassed',
+        isDragging ? 'is-dragging' : '',
+        dropHint === 'before' ? 'is-drop-before' : '',
+        dropHint === 'after' ? 'is-drop-after' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
       style={{ '--plugin-accent': definition.accent } as CSSProperties}
     >
-      <div className="plugin-card-header">
-        <div className="plugin-drag">
-          <GripVertical size={14} />
+      <div
+        className="plugin-layer-header"
+        onPointerDown={(event) => {
+          if (event.pointerType === 'mouse' && event.button === 0 && !(event.target as HTMLElement).closest('button')) {
+            onDragHandleDown?.(event, index, false);
+          }
+        }}
+        onClick={onToggleExpand}
+      >
+        <button
+          type="button"
+          className="plugin-drag-handle"
+          aria-label={`Drag to reorder ${definition.name}`}
+          title="Drag to reorder in signal chain (or use Up/Down arrow keys)"
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            onDragHandleDown?.(event, index, true);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              onMove(-1);
+            } else if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              onMove(1);
+            }
+          }}
+        >
+          <GripVertical size={15} />
+        </button>
+
+        <span className="plugin-chain-step" title={`Chain stage ${index + 1}`}>
+          {index + 1}
+        </span>
+
+        <div className="plugin-layer-icon" aria-hidden="true">
+          <Icon size={15} />
         </div>
-        <div className="plugin-title">
+
+        <div className="plugin-layer-meta">
           <div className="plugin-name-row">
             <strong>{definition.name}</strong>
             <span className="plugin-category">{definition.category}</span>
+            {!plugin.enabled && <span className="plugin-bypass-tag">BYPASSED</span>}
           </div>
-          <p>{definition.description}</p>
+          <span className="plugin-layer-summary">
+            {expanded ? definition.description : summaryPreview}
+          </span>
         </div>
-        <div className="plugin-actions">
+
+        <div className="plugin-actions" onClick={(event) => event.stopPropagation()}>
           <button
+            type="button"
             className={`plugin-icon-button ${plugin.enabled ? 'is-on' : ''}`}
             onClick={onToggle}
-            title={plugin.enabled ? 'Bypass plugin' : 'Enable plugin'}
-            aria-label={plugin.enabled ? 'Bypass plugin' : 'Enable plugin'}
+            title={plugin.enabled ? 'Bypass effect' : 'Enable effect'}
+            aria-label={plugin.enabled ? `Bypass ${definition.name}` : `Enable ${definition.name}`}
           >
             <Power size={14} />
           </button>
           <button
-            className="plugin-icon-button"
-            onClick={() => onMove(-1)}
-            title="Move earlier in chain"
-            aria-label="Move plugin up"
-          >
-            <ChevronUp size={14} />
-          </button>
-          <button
-            className="plugin-icon-button"
-            onClick={() => onMove(1)}
-            title="Move later in chain"
-            aria-label="Move plugin down"
-          >
-            <ChevronDown size={14} />
-          </button>
-          <button
+            type="button"
             className="plugin-icon-button danger"
             onClick={onRemove}
-            title="Remove plugin"
-            aria-label="Remove plugin"
+            title={`Remove ${definition.name}`}
+            aria-label={`Remove ${definition.name}`}
           >
-            <X size={14} />
+            <Trash2 size={14} />
+          </button>
+          <button
+            type="button"
+            className={`plugin-expand-btn ${expanded ? 'is-open' : ''}`}
+            onClick={onToggleExpand}
+            aria-expanded={expanded}
+            aria-label={expanded ? `Collapse ${definition.name} settings` : `Expand ${definition.name} settings`}
+            title={expanded ? 'Hide settings' : 'Open settings'}
+          >
+            <ChevronDown size={15} />
           </button>
         </div>
       </div>
-      <div className="plugin-knobs">
-        {definition.params.map((param) =>
-          param.options ? (
-            <label key={param.key} className="plugin-select-param">
-              <span className="plugin-select-label">{param.label}</span>
-              <select
-                value={String(plugin.params[param.key] ?? param.defaultValue)}
-                onChange={(event) => onParam(param.key, Number(event.target.value))}
-                aria-label={param.label}
-              >
-                {param.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <Knob
-              key={param.key}
-              value={plugin.params[param.key] ?? param.defaultValue}
-              min={param.min}
-              max={param.max}
-              step={param.step}
-              label={param.label}
-              accent={definition.accent}
-              size={48}
-              formatValue={(value) => formatParamValue(value, param.unit)}
-              onChange={(value) => onParam(param.key, value)}
-              onReset={() => onParam(param.key, param.defaultValue)}
-            />
-          ),
-        )}
-      </div>
+
+      {expanded && (
+        <div className="plugin-layer-body">
+          <div className="plugin-knobs">
+            {definition.params.map((param) =>
+              param.options ? (
+                <label key={param.key} className="plugin-select-param">
+                  <span className="plugin-select-label">{param.label}</span>
+                  <select
+                    value={String(plugin.params[param.key] ?? param.defaultValue)}
+                    onChange={(event) => onParam(param.key, Number(event.target.value))}
+                    aria-label={param.label}
+                  >
+                    {param.options.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <Knob
+                  key={param.key}
+                  value={plugin.params[param.key] ?? param.defaultValue}
+                  min={param.min}
+                  max={param.max}
+                  step={param.step}
+                  label={param.label}
+                  accent={definition.accent}
+                  size={48}
+                  formatValue={(value) => formatParamValue(value, param.unit)}
+                  onChange={(value) => onParam(param.key, value)}
+                  onReset={() => onParam(param.key, param.defaultValue)}
+                />
+              ),
+            )}
+          </div>
+        </div>
+      )}
     </article>
+  );
+}
+
+interface PluginChainListProps {
+  plugins: PluginInstance[];
+  scopeKey: string;
+  className?: string;
+  emptyTitle: string;
+  emptyDescription: string;
+  onToggle: (pluginId: string) => void;
+  onRemove: (pluginId: string) => void;
+  onMove: (pluginId: string, direction: -1 | 1) => void;
+  onReorder: (fromIndex: number, toIndex: number) => void;
+  onParam: (pluginId: string, key: string, value: number) => void;
+}
+
+export function PluginChainList({
+  plugins,
+  scopeKey,
+  className = '',
+  emptyTitle,
+  emptyDescription,
+  onToggle,
+  onRemove,
+  onMove,
+  onReorder,
+  onParam,
+}: PluginChainListProps) {
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const knownIdsRef = useRef<Set<string>>(new Set(plugins.map((item) => item.id)));
+  const prevScopeRef = useRef(scopeKey);
+  const suppressClickRef = useRef(false);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    fromIndex: number;
+    startY: number;
+    active: boolean;
+    fromHandle: boolean;
+    overIndex: number;
+    position: 'before' | 'after';
+  } | null>(null);
+  const [dragVisual, setDragVisual] = useState<{
+    fromIndex: number;
+    overIndex: number;
+    position: 'before' | 'after';
+  } | null>(null);
+
+  useEffect(() => {
+    if (prevScopeRef.current !== scopeKey) {
+      prevScopeRef.current = scopeKey;
+      knownIdsRef.current = new Set(plugins.map((item) => item.id));
+      setExpandedIds(new Set());
+      return;
+    }
+    const prevKnown = knownIdsRef.current;
+    const added: string[] = [];
+    for (const plugin of plugins) {
+      if (!prevKnown.has(plugin.id)) {
+        added.push(plugin.id);
+      }
+    }
+    knownIdsRef.current = new Set(plugins.map((item) => item.id));
+    if (added.length === 1) {
+      setExpandedIds((prev) => {
+        const next = new Set(prev);
+        next.add(added[0]);
+        return next;
+      });
+    }
+  }, [plugins, scopeKey]);
+
+  const toggleExpand = (id: string) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const computeDropTarget = (clientY: number, fromIndex: number) => {
+    const container = listRef.current;
+    if (!container) {
+      return { overIndex: fromIndex, position: 'after' as const };
+    }
+    const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-layer-index]'));
+    if (rows.length === 0) {
+      return { overIndex: fromIndex, position: 'after' as const };
+    }
+    for (const row of rows) {
+      const idx = Number(row.dataset.layerIndex);
+      const rect = row.getBoundingClientRect();
+      const midY = rect.top + rect.height / 2;
+      if (clientY < midY) {
+        return { overIndex: idx, position: 'before' as const };
+      }
+    }
+    const lastIdx = Number(rows[rows.length - 1].dataset.layerIndex);
+    return { overIndex: lastIdx, position: 'after' as const };
+  };
+
+  const handleDragStart = (
+    event: ReactPointerEvent<HTMLElement>,
+    index: number,
+    fromHandle: boolean,
+  ) => {
+    if (plugins.length < 2) return;
+    if (fromHandle) {
+      event.preventDefault();
+      try {
+        listRef.current?.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore capture failure.
+      }
+    }
+    dragRef.current = {
+      pointerId: event.pointerId,
+      fromIndex: index,
+      startY: event.clientY,
+      active: fromHandle,
+      fromHandle,
+      overIndex: index,
+      position: 'after',
+    };
+    if (fromHandle) {
+      setDragVisual({ fromIndex: index, overIndex: index, position: 'after' });
+    }
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.active) {
+      if (Math.abs(event.clientY - drag.startY) < 6) return;
+      drag.active = true;
+      suppressClickRef.current = true;
+      try {
+        listRef.current?.setPointerCapture(event.pointerId);
+      } catch {
+        // Ignore capture failure.
+      }
+    }
+    const target = computeDropTarget(event.clientY, drag.fromIndex);
+    drag.overIndex = target.overIndex;
+    drag.position = target.position;
+    setDragVisual({
+      fromIndex: drag.fromIndex,
+      overIndex: target.overIndex,
+      position: target.position,
+    });
+
+    const scrollParent = listRef.current?.closest('.fx-content, .master-chain');
+    if (scrollParent) {
+      const rect = scrollParent.getBoundingClientRect();
+      if (event.clientY < rect.top + 36) {
+        scrollParent.scrollTop -= 10;
+      } else if (event.clientY > rect.bottom - 36) {
+        scrollParent.scrollTop += 10;
+      }
+    }
+  };
+
+  const finishDrag = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    setDragVisual(null);
+    try {
+      if (listRef.current?.hasPointerCapture(event.pointerId)) {
+        listRef.current.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Ignore release failure.
+    }
+    if (!drag.active || cancelled) return;
+
+    let toIndex = drag.position === 'before' ? drag.overIndex : drag.overIndex + 1;
+    if (toIndex > drag.fromIndex) {
+      toIndex -= 1;
+    }
+    toIndex = Math.max(0, Math.min(plugins.length - 1, toIndex));
+    if (toIndex !== drag.fromIndex) {
+      onReorder(drag.fromIndex, toIndex);
+    }
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 40);
+  };
+
+  return (
+    <div
+      ref={listRef}
+      className={`plugin-chain ${className}`.trim()}
+      onPointerMove={handlePointerMove}
+      onPointerUp={(event) => finishDrag(event, false)}
+      onPointerCancel={(event) => finishDrag(event, true)}
+    >
+      {plugins.length > 0 && (
+        <div className="plugin-chain-bar">
+          <span className="plugin-chain-hint">
+            Signal chain ({plugins.length} {plugins.length === 1 ? 'layer' : 'layers'}) · Click a layer to edit · Drag ⠿ to reorder
+          </span>
+          <button
+            type="button"
+            className="plugin-chain-toggle-all"
+            onClick={() => {
+              if (expandedIds.size > 0) {
+                setExpandedIds(new Set());
+              } else {
+                setExpandedIds(new Set(plugins.map((item) => item.id)));
+              }
+            }}
+          >
+            {expandedIds.size > 0 ? 'Collapse all' : 'Expand all'}
+          </button>
+        </div>
+      )}
+
+      {plugins.map((plugin, index) => {
+        let dropHint: 'before' | 'after' | null = null;
+        if (dragVisual && dragVisual.fromIndex !== index) {
+          if (dragVisual.overIndex === index) {
+            dropHint = dragVisual.position;
+          }
+        }
+        return (
+          <PluginCard
+            key={plugin.id}
+            plugin={plugin}
+            index={index}
+            expanded={expandedIds.has(plugin.id)}
+            isDragging={dragVisual?.fromIndex === index}
+            dropHint={dropHint}
+            onToggleExpand={() => toggleExpand(plugin.id)}
+            onToggle={() => onToggle(plugin.id)}
+            onRemove={() => onRemove(plugin.id)}
+            onMove={(direction) => onMove(plugin.id, direction)}
+            onParam={(key, value) => onParam(plugin.id, key, value)}
+            onDragHandleDown={handleDragStart}
+          />
+        );
+      })}
+
+      {plugins.length === 0 && (
+        <div className="empty-chain">
+          <div className="empty-chain-icon">
+            <Sparkles size={22} />
+          </div>
+          <strong>{emptyTitle}</strong>
+          <span>{emptyDescription}</span>
+        </div>
+      )}
+    </div>
   );
 }
