@@ -103,13 +103,18 @@ export function TopBar() {
         >
           <PanelLeft size={17} />
         </button>
-        <div className="brand">
-          <div className="brand-mark">
-            <AudioWaveform size={20} strokeWidth={2.4} />
-          </div>
-          <div className="brand-copy">
-            <span className="brand-name">NOVA</span>
-            <span className="brand-sub">STUDIO</span>
+        <div className="brand-block">
+          <div className="brand">
+            <div className="brand-mark">
+              <AudioWaveform size={20} strokeWidth={2.4} />
+            </div>
+            <div className="brand-copy">
+              <span className="brand-name">NOVA</span>
+              <span className="brand-sub">STUDIO</span>
+              <a className="creator-credit" href="https://www.instagram.com/aldehyde_fragrance/" target="_blank" rel="noopener noreferrer" aria-label="By Ehsan A. — Instagram">
+                By Ehsan A.
+              </a>
+            </div>
           </div>
         </div>
         <div className="project-block">
@@ -130,9 +135,6 @@ export function TopBar() {
             aria-label="Project name"
             spellCheck={false}
           />
-          <a className="creator-credit" href="https://www.instagram.com/aldehyde_fragrance/" target="_blank" rel="noopener noreferrer" aria-label="By Ehsan A. — Instagram">
-            By Ehsan A.
-          </a>
           <div className="project-save-state">
             {dirty ? <CloudOff size={12} /> : <Cloud size={12} />}
             <span>

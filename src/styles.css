@@ -156,6 +156,14 @@ select:focus-visible,
   min-width: 0;
 }
 
+.brand-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -202,12 +210,12 @@ select:focus-visible,
 }
 
 .creator-credit {
-  align-self: flex-start;
-  padding: 0 6px;
+  margin-top: 3px;
   color: var(--muted);
   font-size: 9px;
   line-height: 1.2;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .creator-credit:hover,
@@ -3432,10 +3440,6 @@ select:focus-visible,
 @media (max-width: 1320px) {
   .left-sidebar {
     width: 284px;
-  }
-
-  .brand-copy {
-    display: none;
   }
 
   .project-name-input {
