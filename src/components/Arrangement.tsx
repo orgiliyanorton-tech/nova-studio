@@ -570,7 +570,7 @@ export function Arrangement() {
     closeLongPress();
     drag.moved = true;
     const deltaX = (event.clientX - drag.startX) / zoom;
-    const newStart = snapTime(drag.originalStart + deltaX, project.snap, project.bpm);
+    const rawStart = Math.max(0, drag.originalStart + deltaX);
     let targetTrackId = drag.originalTrackId;
     const rows = scrollRef.current?.querySelectorAll<HTMLElement>('.track-row');
     rows?.forEach((row) => {
@@ -589,6 +589,21 @@ export function Arrangement() {
         targetTrackId = drag.originalTrackId;
       } else if (original.kind === 'midi' && targetTrack.type === 'audio') {
         targetTrackId = drag.originalTrackId;
+      }
+    }
+    let newStart = snapTime(rawStart, project.snap, project.bpm);
+    const destination = project.tracks.find((track) => track.id === targetTrackId);
+    if (original && destination) {
+      let closestDistance = 10 / zoom;
+      const edges = [0, ...destination.clips.filter((clip) => clip.id !== original.id).flatMap((clip) => [clip.start, clip.start + clip.duration])];
+      for (const edge of edges) {
+        for (const candidate of [edge, edge - original.duration]) {
+          const distance = Math.abs(candidate - rawStart);
+          if (candidate >= 0 && distance <= closestDistance) {
+            closestDistance = distance;
+            newStart = candidate;
+          }
+        }
       }
     }
     drag.targetTrackId = targetTrackId;

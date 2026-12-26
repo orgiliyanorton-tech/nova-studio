@@ -201,6 +201,21 @@ select:focus-visible,
   min-width: 0;
 }
 
+.creator-credit {
+  align-self: flex-start;
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.creator-credit:hover,
+.creator-credit:focus-visible {
+  color: var(--text);
+  text-decoration: underline;
+}
+
 .project-name-input {
   width: min(290px, 22vw);
   padding: 2px 6px;
