@@ -12,7 +12,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { clamp } from '../constants';
+import { KEYS, SCALES, clamp } from '../constants';
 import { engine } from '../audio/engine';
 import { computeWaveform } from '../audio/waveform';
 import {
@@ -22,7 +22,15 @@ import {
   snapTime,
 } from '../projectUtils';
 import { useStudio } from '../store/useStudio';
-import type { AudioClip, Clip, MidiClip, Track } from '../types';
+import type { AudioClip, Clip, MidiClip, SnapValue, Track } from '../types';
+
+const SNAP_OPTIONS: { value: SnapValue; label: string }[] = [
+  { value: 'bar', label: '1 Bar' },
+  { value: '1/4', label: '1/4' },
+  { value: '1/8', label: '1/8' },
+  { value: '1/16', label: '1/16' },
+  { value: 'off', label: 'Off' },
+];
 
 const TRACK_HEADER_WIDTH = 224;
 const TRACK_ROW_HEIGHT = 88;
@@ -288,6 +296,10 @@ export function Arrangement() {
   const recordingStartPosition = useStudio((state) => state.recordingStartPosition);
   const zoom = useStudio((state) => state.zoom);
   const setZoom = useStudio((state) => state.setZoom);
+  const setBpm = useStudio((state) => state.setBpm);
+  const setKey = useStudio((state) => state.setKey);
+  const setScale = useStudio((state) => state.setScale);
+  const setSnap = useStudio((state) => state.setSnap);
   const setPlayhead = useStudio((state) => state.setPlayhead);
   const setLoopRange = useStudio((state) => state.setLoopRange);
   const selectTrack = useStudio((state) => state.selectTrack);
@@ -344,8 +356,22 @@ export function Arrangement() {
   const [rangeEnd, setRangeEnd] = useState<number | null>(null);
   const [fadePreview, setFadePreview] = useState<{ clipId: string; fadeIn: number; fadeOut: number } | null>(null);
   const [trackMenu, setTrackMenu] = useState<{ trackId: string; clipId?: string; x: number; y: number } | null>(null);
+  const [bpmDraft, setBpmDraft] = useState(String(project.bpm));
   const selectedAudio = selectedClipId ? findClipInProject(project, selectedClipId)?.clip : null;
   const audioClip = selectedAudio?.kind === 'audio' ? selectedAudio : null;
+
+  useEffect(() => { setBpmDraft(String(project.bpm)); }, [project.bpm]);
+
+  const commitBpm = () => {
+    const parsed = Number.parseFloat(bpmDraft);
+    if (Number.isFinite(parsed)) {
+      const next = clamp(parsed, 40, 240);
+      setBpm(next);
+      setBpmDraft(String(next));
+    } else {
+      setBpmDraft(String(project.bpm));
+    }
+  };
 
   useEffect(() => { setRangeStart(null); setRangeEnd(null); }, [selectedClipId]);
   useEffect(() => () => { if (seekRef.current) cancelAnimationFrame(seekRef.current.frame); }, []);
@@ -709,26 +735,81 @@ export function Arrangement() {
   return (
     <section className="arrangement-panel">
       <div className="arrangement-toolbar">
-        <div className="arrangement-title">
-          <span className="eyebrow">Session View</span>
-          <div className="arrangement-title-row">
-            <h2>Arrangement</h2>
-            <span className="track-count">{project.tracks.length} tracks</span>
-          </div>
-        </div>
-        <div className="arrangement-actions">
-          <button className="toolbar-button" onClick={() => addAudioTrack()}>
+        <div className="arrangement-add-tracks">
+          <button className="toolbar-button add-track-btn" onClick={() => addAudioTrack()} title="Add Audio track">
+            <Plus size={12} />
             <AudioWaveform size={14} />
-            Audio
+            <span>Audio</span>
           </button>
-          <button className="toolbar-button" onClick={() => addMidiTrack()}>
+          <button className="toolbar-button add-track-btn" onClick={() => addMidiTrack()} title="Add MIDI instrument track">
+            <Plus size={12} />
             <Piano size={14} />
-            MIDI
+            <span>MIDI</span>
           </button>
-          <button className="toolbar-button" onClick={() => addDrumTrack()}>
+          <button className="toolbar-button add-track-btn" onClick={() => addDrumTrack()} title="Add Beat Lab drum track">
+            <Plus size={12} />
             <Drum size={14} />
-            Drums
+            <span>Drums</span>
           </button>
+          <span className="track-count-pill">
+            {project.tracks.length} {project.tracks.length === 1 ? 'track' : 'tracks'}
+          </span>
+        </div>
+
+        <div className="arrangement-actions">
+          <div className="session-settings">
+            <label className="setting-chip bpm-chip">
+              <span>BPM</span>
+              <input
+                value={bpmDraft}
+                onChange={(event) => setBpmDraft(event.target.value)}
+                onBlur={commitBpm}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    commitBpm();
+                    event.currentTarget.blur();
+                  }
+                }}
+                inputMode="decimal"
+                aria-label="Tempo in BPM"
+              />
+            </label>
+            <label className="setting-chip">
+              <span>KEY</span>
+              <select value={project.key} onChange={(event) => setKey(event.target.value)} aria-label="Key">
+                {KEYS.map((key) => (
+                  <option key={key} value={key}>
+                    {key}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="setting-chip">
+              <span>SCALE</span>
+              <select value={project.scale} onChange={(event) => setScale(event.target.value)} aria-label="Scale">
+                {Object.keys(SCALES).map((scale) => (
+                  <option key={scale} value={scale}>
+                    {scale}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="setting-chip">
+              <span>SNAP</span>
+              <select
+                value={project.snap}
+                onChange={(event) => setSnap(event.target.value as SnapValue)}
+                aria-label="Snap grid"
+              >
+                {SNAP_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
           <div className="zoom-control">
             <button
               className="icon-button subtle"
@@ -808,8 +889,8 @@ export function Arrangement() {
                   type="number"
                   min="0"
                   max={Math.min(5, audioClip.duration)}
-                  step="0.1"
-                  value={audioClip.fadeIn}
+                  step="0.05"
+                  value={Number(audioClip.fadeIn.toFixed(2))}
                   onChange={(event) => setClipFade(audioClip.id, Number(event.target.value), audioClip.fadeOut)}
                 />
                 s
@@ -820,8 +901,8 @@ export function Arrangement() {
                   type="number"
                   min="0"
                   max={Math.min(5, audioClip.duration)}
-                  step="0.1"
-                  value={audioClip.fadeOut}
+                  step="0.05"
+                  value={Number(audioClip.fadeOut.toFixed(2))}
                   onChange={(event) => setClipFade(audioClip.id, audioClip.fadeIn, Number(event.target.value))}
                 />
                 s

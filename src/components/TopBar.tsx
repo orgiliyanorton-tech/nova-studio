@@ -17,17 +17,7 @@ import {
   Timer,
   Undo2,
 } from 'lucide-react';
-import { KEYS, SCALES, clamp } from '../constants';
 import { useStudio } from '../store/useStudio';
-import type { SnapValue } from '../types';
-
-const SNAP_OPTIONS: { value: SnapValue; label: string }[] = [
-  { value: 'bar', label: '1 Bar' },
-  { value: '1/4', label: '1/4' },
-  { value: '1/8', label: '1/8' },
-  { value: '1/16', label: '1/16' },
-  { value: 'off', label: 'Off' },
-];
 
 function formatBarBeat(seconds: number, bpm: number): string {
   const safeSeconds = Math.max(0, seconds);
@@ -58,10 +48,6 @@ export function TopBar() {
   const lastSavedAt = useStudio((state) => state.lastSavedAt);
   const exporting = useStudio((state) => state.exporting);
   const setProjectName = useStudio((state) => state.setProjectName);
-  const setBpm = useStudio((state) => state.setBpm);
-  const setKey = useStudio((state) => state.setKey);
-  const setScale = useStudio((state) => state.setScale);
-  const setSnap = useStudio((state) => state.setSnap);
   const toggleLoop = useStudio((state) => state.toggleLoop);
   const toggleMetronome = useStudio((state) => state.toggleMetronome);
   const play = useStudio((state) => state.play);
@@ -74,13 +60,8 @@ export function TopBar() {
   const setModal = useStudio((state) => state.setModal);
   const sidebarOpen = useStudio((state) => state.sidebarOpen);
   const toggleSidebar = useStudio((state) => state.toggleSidebar);
-  const [bpmDraft, setBpmDraft] = useState(String(project.bpm));
   const [nameDraft, setNameDraft] = useState(project.name);
   const cancelName = useRef(false);
-
-  useEffect(() => {
-    setBpmDraft(String(project.bpm));
-  }, [project.bpm]);
 
   useEffect(() => {
     setNameDraft(project.name);
@@ -99,26 +80,15 @@ export function TopBar() {
     }
   };
 
-  const commitBpm = () => {
-    const parsed = Number.parseFloat(bpmDraft);
-    if (Number.isFinite(parsed)) {
-      const next = clamp(parsed, 40, 240);
-      setBpm(next);
-      setBpmDraft(String(next));
-    } else {
-      setBpmDraft(String(project.bpm));
-    }
-  };
-
   return (
     <header className="topbar">
       <div className="topbar-left">
         <button
-          className="icon-button library-toggle"
+          className={`icon-button library-toggle ${sidebarOpen ? 'is-active' : ''}`}
           onClick={toggleSidebar}
           aria-label={sidebarOpen ? 'Close library' : 'Open library'}
           aria-expanded={sidebarOpen}
-          title="Library"
+          title={sidebarOpen ? 'Hide library' : 'Open library'}
         >
           <PanelLeft size={16} />
         </button>
@@ -128,14 +98,23 @@ export function TopBar() {
               <AudioWaveform size={20} />
             </div>
             <div className="brand-copy">
-              <span className="brand-name">NOVA</span>
-              <span className="brand-sub">STUDIO</span>
-              <a className="creator-credit" href="https://www.instagram.com/aldehyde_fragrance/" target="_blank" rel="noopener noreferrer" aria-label="By Ehsan A. — Instagram">
+              <div className="brand-title-line">
+                <span className="brand-name">NOVA</span>
+                <span className="brand-sub">STUDIO</span>
+              </div>
+              <a
+                className="creator-credit"
+                href="https://www.instagram.com/aldehyde_fragrance/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="By Ehsan A. — Instagram"
+              >
                 By Ehsan A.
               </a>
             </div>
           </div>
         </div>
+        <div className="topbar-divider" aria-hidden="true" />
         <div className="project-block">
           <input
             className="project-name-input"
@@ -154,16 +133,15 @@ export function TopBar() {
             aria-label="Project name"
             spellCheck={false}
           />
-          <div className="project-save-state">
-            {dirty ? <CloudOff size={12} /> : <Cloud size={12} />}
+          <div className={`project-save-state ${dirty ? 'is-dirty' : ''}`}>
+            {dirty ? <CloudOff size={11} /> : <Cloud size={11} />}
             <span>
               {dirty
-                ? 'Unsaved changes'
+                ? 'Unsaved'
                 : lastSavedAt
                   ? `Saved ${new Date(lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                  : 'Local project'}
+                  : 'Saved locally'}
             </span>
-            <span className="pro-pill">PRO</span>
           </div>
         </div>
       </div>
@@ -183,7 +161,7 @@ export function TopBar() {
             className="icon-button subtle"
             onClick={redo}
             disabled={future.length === 0}
-            title="Redo (Ctrl+Shift+Z)"
+            title="Redo (Ctrl+Shift+Z / Ctrl+Y)"
             aria-label="Redo"
           >
             <Redo2 size={16} />
@@ -198,7 +176,7 @@ export function TopBar() {
             title="Play / Pause (Space)"
             aria-label={isPlaying ? 'Pause' : 'Play'}
           >
-            {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+            {isPlaying ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}
           </button>
           <button
             className={`transport-record ${isRecording ? 'is-recording' : ''}`}
@@ -207,7 +185,7 @@ export function TopBar() {
             aria-label={isRecording ? 'Stop recording' : 'Record'}
             aria-pressed={isRecording}
           >
-            <Circle size={16} fill="currentColor" />
+            <Circle size={15} fill="currentColor" />
           </button>
           <button
             className={`icon-button ${project.loopEnabled ? 'is-active' : ''}`}
@@ -237,80 +215,31 @@ export function TopBar() {
             <span className="lcd-time">{formatTimecode(playhead)}</span>
           </button>
         </div>
-
-        <div className="session-settings">
-          <label className="setting-chip bpm-chip">
-            <span>BPM</span>
-            <input
-              value={bpmDraft}
-              onChange={(event) => setBpmDraft(event.target.value)}
-              onBlur={commitBpm}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  commitBpm();
-                  event.currentTarget.blur();
-                }
-              }}
-              inputMode="decimal"
-              aria-label="Tempo in BPM"
-            />
-          </label>
-          <label className="setting-chip">
-            <span>KEY</span>
-            <select value={project.key} onChange={(event) => setKey(event.target.value)} aria-label="Key">
-              {KEYS.map((key) => (
-                <option key={key} value={key}>
-                  {key}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="setting-chip">
-            <span>SCALE</span>
-            <select value={project.scale} onChange={(event) => setScale(event.target.value)} aria-label="Scale">
-              {Object.keys(SCALES).map((scale) => (
-                <option key={scale} value={scale}>
-                  {scale}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="setting-chip">
-            <span>SNAP</span>
-            <select
-              value={project.snap}
-              onChange={(event) => setSnap(event.target.value as SnapValue)}
-              aria-label="Snap grid"
-            >
-              {SNAP_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
       </div>
 
       <div className="topbar-right">
         <button
-          className="ghost-button shortcuts-button"
+          className="icon-button shortcuts-button"
           onClick={() => setModal('shortcuts')}
           title="Keyboard shortcuts"
+          aria-label="Keyboard shortcuts"
         >
           <Keyboard size={16} />
-          <span>Shortcuts</span>
         </button>
         <button
           className="ghost-button projects-button"
           onClick={() => setModal('projects')}
           title="Open project browser"
         >
-          <FolderOpen size={16} />
+          <FolderOpen size={15} />
           <span>Projects</span>
         </button>
-        <button className="ghost-button save-button" onClick={() => void saveCurrentProject()} title="Save project (Ctrl+S)">
-          <Save size={16} />
+        <button
+          className={`ghost-button save-button ${dirty ? 'is-dirty' : ''}`}
+          onClick={() => void saveCurrentProject()}
+          title="Save project (Ctrl+S)"
+        >
+          <Save size={15} />
           <span>Save</span>
         </button>
         <button
@@ -319,12 +248,9 @@ export function TopBar() {
           disabled={exporting}
           title="Export mixdown"
         >
-          <Download size={16} />
+          <Download size={15} />
           <span>{exporting ? 'Rendering…' : 'Export'}</span>
         </button>
-        <div className="avatar" title="Local Studio Profile">
-          NS
-        </div>
       </div>
     </header>
   );

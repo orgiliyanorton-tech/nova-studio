@@ -4703,3 +4703,199 @@ svg.lucide {
     background: rgba(255, 255, 255, 0.22);
   }
 }
+
+/* BandLab two-tier header & session bar architecture (zero overlap at all widths) */
+.brand-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.brand-title-line .brand-sub {
+  margin-top: 0;
+}
+
+.topbar-divider {
+  width: 1px;
+  height: 26px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+.project-save-state.is-dirty {
+  color: #fbbf24;
+}
+
+.save-button.is-dirty {
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.save-button.is-dirty:hover {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.arrangement-add-tracks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.toolbar-button.add-track-btn {
+  height: 30px;
+  padding: 0 10px;
+  gap: 5px;
+  background: rgba(139, 92, 246, 0.08);
+  border-color: rgba(139, 92, 246, 0.24);
+  color: #ece9fe;
+}
+
+.toolbar-button.add-track-btn:hover {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.48);
+  color: #fff;
+}
+
+.track-count-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  margin-left: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (min-width: 901px) {
+  .topbar {
+    height: 58px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 0 14px;
+  }
+
+  .topbar-left {
+    justify-self: start;
+    gap: 10px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .project-block {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .project-name-input {
+    width: 100%;
+    max-width: 210px;
+    min-width: 80px;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-center {
+    justify-self: center;
+    overflow: visible;
+  }
+
+  .topbar-right {
+    justify-self: end;
+    gap: 6px;
+  }
+
+  .arrangement-toolbar {
+    height: 44px;
+    padding: 0 14px;
+    gap: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .arrangement-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .arrangement-actions {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .arrangement-toolbar .session-settings .setting-chip {
+    display: flex !important;
+    height: 30px;
+  }
+
+  .arrangement-toolbar .zoom-control {
+    height: 30px;
+  }
+}
+
+@media (min-width: 1181px) {
+  .topbar-right .ghost-button span {
+    display: inline;
+  }
+
+  .topbar-right .ghost-button {
+    padding: 0 12px;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1180px) {
+  .topbar-divider {
+    display: none;
+  }
+
+  .topbar-right .ghost-button span {
+    display: none;
+  }
+
+  .topbar-right .ghost-button {
+    padding: 0 9px;
+  }
+
+  .lcd-time {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .topbar-divider {
+    display: none;
+  }
+
+  .brand-title-line .brand-sub {
+    display: none;
+  }
+
+  .arrangement-toolbar {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 10px;
+    gap: 8px;
+    justify-content: space-between;
+  }
+
+  .arrangement-toolbar .session-settings {
+    width: auto;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+
+  .arrangement-toolbar .session-settings .setting-chip {
+    display: flex !important;
+    height: 32px;
+  }
+
+  .track-count-pill {
+    display: none;
+  }
+}
