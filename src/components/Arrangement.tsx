@@ -329,7 +329,7 @@ export function Arrangement() {
     minStart: number;
     left: boolean;
   } | null>(null);
-  const seekRef = useRef(false);
+  const seekRef = useRef<{ pointerId: number; clientX: number; frame: number; lastTimestamp: number; lastTime: number | null } | null>(null);
   const fadeRef = useRef<{ clipId: string; startX: number; edge: 'in' | 'out'; fadeIn: number; fadeOut: number; duration: number; nextIn: number; nextOut: number } | null>(null);
   const longPressRef = useRef<number | null>(null);
   const longPressPoint = useRef<{ x: number; y: number } | null>(null);
@@ -345,6 +345,7 @@ export function Arrangement() {
   const audioClip = selectedAudio?.kind === 'audio' ? selectedAudio : null;
 
   useEffect(() => { setRangeStart(null); setRangeEnd(null); }, [selectedClipId]);
+  useEffect(() => () => { if (seekRef.current) cancelAnimationFrame(seekRef.current.frame); }, []);
 
   const closeLongPress = () => { if (longPressRef.current !== null) window.clearTimeout(longPressRef.current); longPressRef.current = null; };
   useEffect(() => () => closeLongPress(), []);
@@ -400,17 +401,18 @@ export function Arrangement() {
   );
 
   useEffect(() => {
-    if (!isPlaying || !scrollRef.current) {
+    if (!isPlaying || !scrollRef.current || seekRef.current) {
       return;
     }
     const scroll = scrollRef.current;
     const headerWidth =
       scroll.querySelector<HTMLElement>('.ruler-corner')?.getBoundingClientRect().width ?? TRACK_HEADER_WIDTH;
-    const x = headerWidth + playhead * zoom;
-    if (x > scroll.scrollLeft + scroll.clientWidth - 120) {
-      scroll.scrollLeft = x - scroll.clientWidth + 260;
-    } else if (x < scroll.scrollLeft + headerWidth + 20) {
-      scroll.scrollLeft = Math.max(0, x - headerWidth - 120);
+    const visibleWidth = Math.max(1, scroll.clientWidth - headerWidth);
+    const x = headerWidth + playhead * zoom - scroll.scrollLeft;
+    if (x > headerWidth + visibleWidth * 0.85) {
+      scroll.scrollLeft = Math.max(0, playhead * zoom - visibleWidth * 0.5);
+    } else if (x < headerWidth + visibleWidth * 0.15) {
+      scroll.scrollLeft = Math.max(0, playhead * zoom - visibleWidth * 0.15);
     }
   }, [isPlaying, playhead, zoom]);
 
@@ -422,24 +424,66 @@ export function Arrangement() {
     return Math.max(0, (clientX - rect.left) / zoom);
   };
 
+  const updateSeekPosition = (clientX: number) => {
+    const seek = seekRef.current;
+    const scroll = scrollRef.current;
+    if (!seek || !scroll) return;
+    const bounds = scroll.getBoundingClientRect();
+    const headerWidth = scroll.querySelector<HTMLElement>('.ruler-corner')?.getBoundingClientRect().width ?? TRACK_HEADER_WIDTH;
+    const pointerX = clamp(clientX, bounds.left + headerWidth, bounds.left + scroll.clientWidth);
+    const time = clamp(snapTime(timeFromRulerPointer(pointerX), project.snap, project.bpm), 0, getProjectDuration(useStudio.getState().project));
+    if (time !== seek.lastTime) {
+      seek.lastTime = time;
+      setPlayhead(time);
+    }
+  };
+
+  const animateSeekScroll = (timestamp: number) => {
+    const seek = seekRef.current;
+    const scroll = scrollRef.current;
+    if (!seek || !scroll) return;
+    const bounds = scroll.getBoundingClientRect();
+    const headerWidth = scroll.querySelector<HTMLElement>('.ruler-corner')?.getBoundingClientRect().width ?? TRACK_HEADER_WIDTH;
+    const left = bounds.left + headerWidth;
+    const right = bounds.left + scroll.clientWidth;
+    const edge = Math.min(64, Math.max(1, (right - left) / 3));
+    const direction = seek.clientX < left + edge
+      ? -clamp((left + edge - seek.clientX) / edge, 0, 1)
+      : seek.clientX > right - edge ? clamp((seek.clientX - right + edge) / edge, 0, 1) : 0;
+    const elapsed = seek.lastTimestamp ? Math.min((timestamp - seek.lastTimestamp) / 1000, 0.05) : 0;
+    seek.lastTimestamp = timestamp;
+    const previousScroll = scroll.scrollLeft;
+    scroll.scrollLeft += direction * 420 * elapsed;
+    if (scroll.scrollLeft !== previousScroll) updateSeekPosition(seek.clientX);
+    seek.frame = requestAnimationFrame(animateSeekScroll);
+  };
+
+  const stopSeek = () => {
+    if (!seekRef.current) return;
+    cancelAnimationFrame(seekRef.current.frame);
+    seekRef.current = null;
+  };
+
   const handleRulerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || seekRef.current) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    seekRef.current = true;
-    const raw = timeFromRulerPointer(event.clientX);
-    setPlayhead(snapTime(raw, project.snap, project.bpm));
+    seekRef.current = { pointerId: event.pointerId, clientX: event.clientX, frame: 0, lastTimestamp: 0, lastTime: null };
+    updateSeekPosition(event.clientX);
+    seekRef.current.frame = requestAnimationFrame(animateSeekScroll);
   };
 
   const handleRulerPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!seekRef.current) {
+    if (!seekRef.current || seekRef.current.pointerId !== event.pointerId) {
       return;
     }
-    const raw = timeFromRulerPointer(event.clientX);
-    setPlayhead(snapTime(raw, project.snap, project.bpm));
+    seekRef.current.clientX = event.clientX;
+    updateSeekPosition(event.clientX);
   };
 
   const handleRulerPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-    seekRef.current = false;
+    if (seekRef.current?.pointerId !== event.pointerId) return;
+    stopSeek();
     try {
       event.currentTarget.releasePointerCapture(event.pointerId);
     } catch {
@@ -707,6 +751,7 @@ export function Arrangement() {
               onPointerMove={handleRulerPointerMove}
               onPointerUp={handleRulerPointerUp}
               onPointerCancel={handleRulerPointerUp}
+              onLostPointerCapture={stopSeek}
             >
               {Array.from({ length: barCount }, (_, index) => (
                 <div
