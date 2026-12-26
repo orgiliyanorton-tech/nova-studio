@@ -5,6 +5,8 @@ import {
   ChevronUp,
   Drum,
   Gauge,
+  Maximize2,
+  Minimize2,
   Piano,
   SlidersHorizontal,
   Sparkles,
@@ -29,6 +31,7 @@ const TABS: { id: BottomTab; label: string; icon: typeof SlidersHorizontal }[] =
 export function BottomDock() {
   const bottomTab = useStudio((state) => state.bottomTab);
   const [expanded, setExpanded] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
   const [height, setHeight] = useState<number | null>(null);
   const resize = useRef<{ startY: number; height: number } | null>(null);
   const setBottomTab = useStudio((state) => state.setBottomTab);
@@ -42,8 +45,15 @@ export function BottomDock() {
     setExpanded(true);
   }, [bottomTab]);
 
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 781px)');
+    const onChange = () => { if (media.matches) setFullscreen(false); };
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
   return (
-    <section className={`bottom-dock ${expanded ? '' : 'is-collapsed'}`} style={height === null ? undefined : { '--dock-height': `${height}px` } as CSSProperties}>
+    <section className={`bottom-dock ${expanded ? '' : 'is-collapsed'} ${fullscreen ? 'is-fullscreen' : ''}`} style={height === null ? undefined : { '--dock-height': `${height}px` } as CSSProperties}>
       <div className="dock-resizer" role="separator" aria-label="Resize studio panel" aria-orientation="horizontal" tabIndex={0}
         onPointerDown={(event: PointerEvent<HTMLDivElement>) => {
           const dock = event.currentTarget.parentElement;
@@ -64,16 +74,34 @@ export function BottomDock() {
           const current = event.currentTarget.parentElement?.getBoundingClientRect().height ?? 336;
           setHeight(Math.max(120, Math.min(available - 160, current + (event.key === 'ArrowUp' ? 24 : -24))));
         }} />
+      <div className="dock-mobile-controls">
       <button
         className="dock-mobile-toggle"
         type="button"
-        onClick={() => setExpanded((previous) => !previous)}
+        onClick={() => {
+          if (expanded) setFullscreen(false);
+          setExpanded((previous) => !previous);
+        }}
         aria-expanded={expanded}
         aria-controls="studio-dock-content"
       >
         {expanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         <span>{expanded ? 'Hide studio panels' : 'Show studio panels'}</span>
       </button>
+      {expanded && (
+        <button
+          className="dock-fullscreen-toggle"
+          type="button"
+          onClick={() => setFullscreen((previous) => !previous)}
+          aria-label={fullscreen ? 'Exit full screen studio panels' : 'Expand studio panels to full screen'}
+          aria-pressed={fullscreen}
+          title={fullscreen ? 'Exit full screen' : 'Full screen'}
+        >
+          {fullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          <span>{fullscreen ? 'Restore' : 'Full screen'}</span>
+        </button>
+      )}
+      </div>
       <div className="dock-content" id="studio-dock-content">
       <div className="dock-tabs">
         <div className="dock-tab-list" role="tablist" aria-label="Studio panels">
