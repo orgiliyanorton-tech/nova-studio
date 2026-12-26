@@ -311,6 +311,7 @@ export function Arrangement() {
   const toggleMute = useStudio((state) => state.toggleMute);
   const toggleSolo = useStudio((state) => state.toggleSolo);
   const toggleArm = useStudio((state) => state.toggleArm);
+  const setTrackVolume = useStudio((state) => state.setTrackVolume);
   const renameTrack = useStudio((state) => state.renameTrack);
   const setBottomTab = useStudio((state) => state.setBottomTab);
   const moveClip = useStudio((state) => state.moveClip);
@@ -1019,9 +1020,26 @@ export function Arrangement() {
                       </div>
                       <TrackNameInput trackId={track.id} name={track.name} onRename={renameTrack} />
                     </div>
-                    <div className="track-meta">
-                      <span>{track.type === 'midi' ? track.instrument?.preset ?? 'Instrument' : track.type === 'drum' ? 'Beat Lab' : 'Audio'}</span>
-                      <span>{Math.round(track.volume * 100)}%</span>
+                    <div className="track-volume-row" onPointerDown={(event) => event.stopPropagation()}>
+                      <input
+                        type="range"
+                        className="track-volume-slider"
+                        min={0}
+                        max={1.5}
+                        step={0.01}
+                        value={track.volume}
+                        onChange={(event) => setTrackVolume(track.id, Number(event.target.value))}
+                        onDoubleClick={() => setTrackVolume(track.id, 0.8)}
+                        aria-label={`${track.name} volume`}
+                        title="Track volume · Double-click to reset"
+                      />
+                      <span
+                        className="track-volume-value"
+                        onDoubleClick={() => setTrackVolume(track.id, 0.8)}
+                        title="Double-click to reset volume"
+                      >
+                        {Math.round(track.volume * 100)}%
+                      </span>
                     </div>
                     <div className="track-controls">
                       {track.type === 'audio' && <button className="track-tool" aria-label={`Actions for ${track.name}`} title="Track actions" onClick={(event) => { event.stopPropagation(); const rect = event.currentTarget.getBoundingClientRect(); openTrackMenu(track.id, rect.left, rect.bottom); }}><Ellipsis size={15} /></button>}
@@ -1176,7 +1194,7 @@ export function Arrangement() {
               className={`track-row new-track-dropzone ${dragPreview.targetTrackId === NEW_TRACK_DROP_ID ? 'is-active' : ''}`}
               style={{ width: `calc(var(--track-header-w) + ${timelineWidth}px)` }}
             >
-              <div className="track-header">
+              <div className="track-header" style={{ width: 'var(--track-header-w)' }}>
                 <span className="new-track-drop-label">
                   <Plus size={14} />
                   Drop to create new track
@@ -1222,6 +1240,12 @@ export function Arrangement() {
                   </button>
                 </div>
               </div>
+            </div>
+          )}
+
+          {project.tracks.length > 0 && (
+            <div className="tracks-spacer" aria-hidden="true">
+              <div className="track-header-spacer" style={{ width: 'var(--track-header-w)' }} />
             </div>
           )}
 

@@ -4899,3 +4899,165 @@ svg.lucide {
     display: none;
   }
 }
+
+/* 1. Opaque sticky track headers & ruler corner (zero clip/playhead bleed-through) */
+.ruler-row {
+  z-index: 24;
+  background-color: #0d1019;
+}
+
+.ruler-corner {
+  z-index: 26;
+  background-color: #0d1019;
+  box-shadow: 8px 0 18px rgba(0, 0, 0, 0.45);
+}
+
+.track-header {
+  z-index: 20;
+  background-color: #10131e !important;
+  box-shadow: 8px 0 18px rgba(0, 0, 0, 0.48);
+}
+
+.track-header.is-selected {
+  background-color: #151929 !important;
+  background-image: linear-gradient(90deg, rgba(139, 92, 246, 0.22), rgba(21, 25, 41, 0) 52%) !important;
+}
+
+.new-track-dropzone {
+  opacity: 1;
+}
+
+.new-track-dropzone .track-header {
+  background-color: #121524 !important;
+  background-image: linear-gradient(90deg, rgba(139, 92, 246, 0.12), rgba(18, 21, 36, 0)) !important;
+}
+
+.new-track-dropzone.is-active .track-header {
+  background-color: #171a2e !important;
+  background-image: linear-gradient(90deg, rgba(139, 92, 246, 0.24), rgba(23, 26, 46, 0)) !important;
+}
+
+.playhead {
+  z-index: 12;
+}
+
+.timeline-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.tracks-spacer {
+  flex: 1;
+  display: flex;
+  min-height: 24px;
+}
+
+.track-header-spacer {
+  position: sticky;
+  left: 0;
+  z-index: 20;
+  flex-shrink: 0;
+  background-color: #0d101a;
+  border-right: 1px solid var(--border);
+  box-shadow: 8px 0 18px rgba(0, 0, 0, 0.45);
+}
+
+/* 2. BandLab-style inline track volume slider inside track header */
+.track-volume-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+}
+
+.track-volume-slider {
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  margin: 0;
+  accent-color: var(--track-color, var(--violet));
+  cursor: pointer;
+}
+
+.track-volume-value {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 28px;
+  text-align: right;
+  cursor: pointer;
+}
+
+/* 3. User-friendly Mixing & Mastering rack layout (Desktop & Mobile) */
+.channel-strip {
+  min-height: 222px;
+  padding: 7px 8px;
+  gap: 4px;
+}
+
+.channel-fader-row {
+  height: 102px;
+}
+
+.channel-fader-row .level-meter {
+  height: 96px;
+}
+
+.fx-track-switcher-row {
+  margin-top: 2px;
+}
+
+.fx-track-switcher {
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  outline: none;
+  cursor: pointer;
+  max-width: min(260px, 56vw);
+}
+
+.fx-track-switcher option {
+  background: #151927;
+  color: var(--text);
+}
+
+.mini-action.is-bypassed-pill {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+}
+
+.master-preset.is-active {
+  border-color: rgba(34, 197, 94, 0.65);
+  background: rgba(34, 197, 94, 0.16);
+  box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.25);
+}
+
+@media (min-width: 720px) {
+  .plugin-chain {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    align-items: start;
+    gap: 10px;
+  }
+
+  .plugin-chain .empty-chain {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .channel-strip {
+    height: auto;
+    min-height: 226px;
+  }
+
+  .track-volume-slider {
+    height: 6px;
+  }
+}

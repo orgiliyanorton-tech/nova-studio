@@ -1,4 +1,4 @@
-import { AudioWaveform, Drum, Mic, Piano, Plus, Sparkles } from 'lucide-react';
+import { AudioWaveform, Drum, Mic, Piano, Plus, Power, Sparkles } from 'lucide-react';
 import { PLUGIN_LIST } from '../audio/pluginDefs';
 import { INSTRUMENT_PRESETS, VOCAL_CHAINS } from '../constants';
 import { useStudio } from '../store/useStudio';
@@ -11,6 +11,7 @@ export function FxRack() {
   const project = useStudio((state) => state.project);
   const selectedTrackId = useStudio((state) => state.selectedTrackId);
   const selectedClipId = useStudio((state) => state.selectedClipId);
+  const selectTrack = useStudio((state) => state.selectTrack);
   const addPlugin = useStudio((state) => state.addPlugin);
   const removePlugin = useStudio((state) => state.removePlugin);
   const togglePlugin = useStudio((state) => state.togglePlugin);
@@ -32,6 +33,15 @@ export function FxRack() {
   }
 
   const TrackIcon = track.type === 'audio' ? AudioWaveform : track.type === 'drum' ? Drum : Piano;
+  const anyPluginEnabled = track.plugins.some((plugin) => plugin.enabled);
+  const toggleAllPlugins = () => {
+    const shouldEnable = !anyPluginEnabled;
+    for (const plugin of track.plugins) {
+      if (plugin.enabled !== shouldEnable) {
+        togglePlugin('track', plugin.id, track.id);
+      }
+    }
+  };
 
   return (
     <div className="fx-panel">
@@ -41,11 +51,35 @@ export function FxRack() {
             <TrackIcon size={15} />
           </div>
           <div>
-            <span className="eyebrow">Insert Chain</span>
-            <h3>{track.name} — FX Rack</h3>
+            <span className="eyebrow">Insert Chain · Mix FX</span>
+            <div className="fx-track-switcher-row">
+              <select
+                className="fx-track-switcher"
+                value={track.id}
+                onChange={(event) => selectTrack(event.target.value)}
+                aria-label="Switch track in FX Rack"
+              >
+                {project.tracks.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} ({item.plugins.length} FX)
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
         <div className="panel-heading-actions">
+          {track.plugins.length > 0 && (
+            <button
+              type="button"
+              className={`mini-action ${anyPluginEnabled ? '' : 'is-bypassed-pill'}`}
+              onClick={toggleAllPlugins}
+              title={anyPluginEnabled ? 'Bypass all track effects (A/B compare)' : 'Enable all track effects'}
+            >
+              <Power size={13} />
+              {anyPluginEnabled ? 'A/B Bypass' : 'FX Bypassed'}
+            </button>
+          )}
           <label className="add-plugin-select vocal-chain-select">
             <Mic size={14} />
             <select

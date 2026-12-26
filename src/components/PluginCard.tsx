@@ -91,7 +91,7 @@ export function PluginCard({ plugin, onToggle, onRemove, onMove, onParam }: Plug
               step={param.step}
               label={param.label}
               accent={definition.accent}
-              size={56}
+              size={48}
               formatValue={(value) => formatParamValue(value, param.unit)}
               onChange={(value) => onParam(param.key, value)}
               onReset={() => onParam(param.key, param.defaultValue)}

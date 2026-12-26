@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Gauge, Plus, Sparkles, Wand2 } from 'lucide-react';
+import { Gauge, Plus, Power, Sparkles, Wand2 } from 'lucide-react';
 import { engine } from '../audio/engine';
 import { PLUGIN_LIST } from '../audio/pluginDefs';
 import { MASTER_PRESETS, gainToDb } from '../constants';
@@ -18,6 +18,7 @@ export function Mastering() {
   const movePlugin = useStudio((state) => state.movePlugin);
   const setMasterVolume = useStudio((state) => state.setMasterVolume);
   const [level, setLevel] = useState(0);
+  const [activePreset, setActivePreset] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -28,6 +29,15 @@ export function Mastering() {
   }, []);
 
   const db = gainToDb(project.masterVolume);
+  const anyMasterEnabled = project.masterPlugins.some((plugin) => plugin.enabled);
+  const toggleAllMasterPlugins = () => {
+    const shouldEnable = !anyMasterEnabled;
+    for (const plugin of project.masterPlugins) {
+      if (plugin.enabled !== shouldEnable) {
+        togglePlugin('master', plugin.id);
+      }
+    }
+  };
 
   return (
     <div className="mastering-panel">
@@ -37,11 +47,22 @@ export function Mastering() {
             <Gauge size={15} />
           </div>
           <div>
-            <span className="eyebrow">Final Stage · Pro Tools</span>
+            <span className="eyebrow">Final Stage · Loudness & Tone</span>
             <h3>Mastering Suite</h3>
           </div>
         </div>
         <div className="panel-heading-actions">
+          {project.masterPlugins.length > 0 && (
+            <button
+              type="button"
+              className={`mini-action ${anyMasterEnabled ? '' : 'is-bypassed-pill'}`}
+              onClick={toggleAllMasterPlugins}
+              title={anyMasterEnabled ? 'Bypass master chain to compare before/after' : 'Enable master chain'}
+            >
+              <Power size={13} />
+              {anyMasterEnabled ? 'A/B Compare' : 'Master Bypassed'}
+            </button>
+          )}
           <label className="add-plugin-select">
             <Plus size={14} />
             <select
@@ -113,8 +134,11 @@ export function Mastering() {
               {Object.entries(MASTER_PRESETS).map(([name, preset]) => (
                 <button
                   key={name}
-                  className="master-preset"
-                  onClick={() => applyMasterPreset(name)}
+                  className={`master-preset ${activePreset === name ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setActivePreset(name);
+                    applyMasterPreset(name);
+                  }}
                   title={preset.description}
                 >
                   <strong>{name}</strong>

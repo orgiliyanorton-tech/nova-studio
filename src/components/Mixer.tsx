@@ -102,7 +102,7 @@ export function Mixer() {
                 max={1}
                 step={0.01}
                 label="Pan"
-                size={44}
+                size={38}
                 accent={track.color}
                 formatValue={panLabel}
                 onChange={(value) => setTrackPan(track.id, value)}
@@ -113,14 +113,23 @@ export function Mixer() {
                   value={track.volume}
                   min={0}
                   max={1.5}
-                  height={128}
+                  height={96}
                   accent={track.color}
                   label={`${track.name} volume`}
                   onChange={(value) => setTrackVolume(track.id, value)}
                 />
                 <LevelMeter level={levels[track.id] ?? 0} />
               </div>
-              <div className="channel-db">{formatDb(track.volume)}</div>
+              <div
+                className="channel-db"
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  setTrackVolume(track.id, 0.8);
+                }}
+                title="Double-click to reset volume"
+              >
+                {formatDb(track.volume)}
+              </div>
               <div className="channel-buttons">
                 <button
                   className={`mix-button ${track.mute ? 'is-mute' : ''}`}
@@ -173,14 +182,23 @@ export function Mixer() {
               value={project.masterVolume}
               min={0}
               max={1.5}
-              height={128}
+              height={96}
               accent="#22c55e"
               label="Master volume"
               onChange={setMasterVolume}
             />
             <LevelMeter level={masterLevel} />
           </div>
-          <div className="channel-db">{formatDb(project.masterVolume)}</div>
+          <div
+            className="channel-db"
+            onDoubleClick={(event) => {
+              event.stopPropagation();
+              setMasterVolume(0.9);
+            }}
+            title="Double-click to reset master volume"
+          >
+            {formatDb(project.masterVolume)}
+          </div>
           <button
             className="mini-action primary master-open"
             onClick={(event) => {
