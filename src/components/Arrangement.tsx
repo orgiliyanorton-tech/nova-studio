@@ -302,6 +302,7 @@ export function Arrangement() {
   const moveClip = useStudio((state) => state.moveClip);
   const resizeClip = useStudio((state) => state.resizeClip);
   const trimClipStart = useStudio((state) => state.trimClipStart);
+  const deleteClip = useStudio((state) => state.deleteClip);
   const splitAudioClip = useStudio((state) => state.splitAudioClip);
   const silenceAudioRange = useStudio((state) => state.silenceAudioRange);
   const setClipFade = useStudio((state) => state.setClipFade);
@@ -340,7 +341,7 @@ export function Arrangement() {
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [rangeEnd, setRangeEnd] = useState<number | null>(null);
   const [fadePreview, setFadePreview] = useState<{ clipId: string; fadeIn: number; fadeOut: number } | null>(null);
-  const [trackMenu, setTrackMenu] = useState<{ trackId: string; x: number; y: number } | null>(null);
+  const [trackMenu, setTrackMenu] = useState<{ trackId: string; clipId?: string; x: number; y: number } | null>(null);
   const selectedAudio = selectedClipId ? findClipInProject(project, selectedClipId)?.clip : null;
   const audioClip = selectedAudio?.kind === 'audio' ? selectedAudio : null;
 
@@ -356,9 +357,9 @@ export function Arrangement() {
     return () => window.removeEventListener('keydown', close);
   }, [trackMenu]);
 
-  const openTrackMenu = (trackId: string, x: number, y: number) => {
+  const openTrackMenu = (trackId: string, x: number, y: number, clipId?: string) => {
     selectTrack(trackId);
-    setTrackMenu({ trackId, x: Math.max(8, Math.min(x, window.innerWidth - 230)), y: Math.max(8, Math.min(y, window.innerHeight - 120)) });
+    setTrackMenu({ trackId, clipId, x: Math.max(8, Math.min(x, window.innerWidth - 230)), y: Math.max(8, Math.min(y, window.innerHeight - 160)) });
   };
 
   const startFade = (event: ReactPointerEvent<HTMLButtonElement>, clip: AudioClip, edge: 'in' | 'out') => {
@@ -547,7 +548,7 @@ export function Arrangement() {
       moved: false,
     };
     setDragPreview({ clipId: clip.id, targetTrackId: track.id, start: clip.start });
-    if (event.pointerType === 'touch' && clip.kind === 'audio') {
+    if (event.pointerType === 'touch') {
       closeLongPress();
       longPressTriggered.current = false;
       const { clientX, clientY } = event;
@@ -555,7 +556,7 @@ export function Arrangement() {
         longPressTriggered.current = true;
         dragRef.current = null;
         setDragPreview(null);
-        openTrackMenu(track.id, clientX, clientY);
+        openTrackMenu(track.id, clientX, clientY, clip.id);
         longPressRef.current = null;
       }, 600);
     }
@@ -958,7 +959,7 @@ export function Arrangement() {
                         onPointerDown={handleClipPointerDown}
                         onPointerMove={handleClipPointerMove}
                         onPointerUp={handleClipPointerUp}
-                        onContextMenu={(event, item, owner) => { if (item.kind !== 'audio') return; event.preventDefault(); event.stopPropagation(); closeLongPress(); selectClip(item.id); openTrackMenu(owner.id, event.clientX, event.clientY); }}
+                        onContextMenu={(event, item, owner) => { event.preventDefault(); event.stopPropagation(); closeLongPress(); selectClip(item.id); openTrackMenu(owner.id, event.clientX, event.clientY, item.id); }}
                         onResizePointerDown={(event, item) => startResize(event, item, false)}
                         onTrimPointerDown={(event, item) => startResize(event, item, true)}
                         onResizePointerMove={handleResizePointerMove}
@@ -982,7 +983,7 @@ export function Arrangement() {
                       onPointerDown={handleClipPointerDown}
                       onPointerMove={handleClipPointerMove}
                       onPointerUp={handleClipPointerUp}
-                      onContextMenu={(event, item, owner) => { if (item.kind !== 'audio') return; event.preventDefault(); event.stopPropagation(); closeLongPress(); selectClip(item.id); openTrackMenu(owner.id, event.clientX, event.clientY); }}
+                      onContextMenu={(event, item, owner) => { event.preventDefault(); event.stopPropagation(); closeLongPress(); selectClip(item.id); openTrackMenu(owner.id, event.clientX, event.clientY, item.id); }}
                       onResizePointerDown={(event, item) => startResize(event, item, false)}
                       onTrimPointerDown={(event, item) => startResize(event, item, true)}
                       onResizePointerMove={handleResizePointerMove}
@@ -1023,14 +1024,35 @@ export function Arrangement() {
           </div>
         </div>
       </div>
-      {trackMenu && <>
-        <div className="track-menu-backdrop" onClick={() => setTrackMenu(null)} />
-        <div className="track-context-menu" style={{ left: trackMenu.x, top: trackMenu.y }} role="menu" aria-label="Track actions">
-          <strong>Audio track</strong>
-          <button role="menuitem" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); void reduceTrackNoise(id); }}>Reduce background noise</button>
-          <small>Gentle noise gate · reversible with Undo</small>
-        </div>
-      </>}
+      {trackMenu && (() => {
+        const menuTrack = project.tracks.find((item) => item.id === trackMenu.trackId);
+        return (
+          <>
+            <div className="track-menu-backdrop" onClick={() => setTrackMenu(null)} />
+            <div className="track-context-menu" style={{ left: trackMenu.x, top: trackMenu.y }} role="menu" aria-label={trackMenu.clipId ? 'Clip actions' : 'Track actions'}>
+              <strong>{trackMenu.clipId ? 'Clip' : 'Audio track'}</strong>
+              {trackMenu.clipId && (
+                <button
+                  role="menuitem"
+                  onClick={() => {
+                    const clipId = trackMenu.clipId!;
+                    setTrackMenu(null);
+                    deleteClip(clipId);
+                  }}
+                >
+                  Delete clip
+                </button>
+              )}
+              {menuTrack?.type === 'audio' && (
+                <>
+                  <button role="menuitem" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); void reduceTrackNoise(id); }}>Reduce background noise</button>
+                  <small>Gentle noise gate · reversible with Undo</small>
+                </>
+              )}
+            </div>
+          </>
+        );
+      })()}
     </section>
   );
 }
