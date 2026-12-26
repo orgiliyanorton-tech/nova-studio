@@ -101,7 +101,7 @@ export function TopBar() {
           aria-expanded={sidebarOpen}
           title="Library"
         >
-          <PanelLeft size={17} />
+          <PanelLeft size={16} />
         </button>
         <div className="brand-block">
           <div className="brand">

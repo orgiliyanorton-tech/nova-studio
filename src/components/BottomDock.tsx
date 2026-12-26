@@ -99,7 +99,7 @@ export function BottomDock() {
           aria-pressed={fullscreen}
           title={fullscreen ? 'Exit full screen' : 'Full screen'}
         >
-          {fullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           <span>{fullscreen ? 'Restore' : 'Full screen'}</span>
         </button>
       )}

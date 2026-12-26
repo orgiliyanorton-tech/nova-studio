@@ -18,7 +18,7 @@ export function Toast() {
         onClick={() => useStudio.setState({ toast: null })}
         aria-label="Dismiss notification"
       >
-        <X size={13} />
+        <X size={14} />
       </button>
     </div>
   );
