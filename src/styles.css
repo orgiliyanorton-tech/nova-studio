@@ -178,7 +178,7 @@ select:focus-visible,
   display: grid;
   place-items: center;
   color: #fff;
-  background: linear-gradient(135deg, #8b5cf6, #ec4899 56%, #22d3ee);
+  background: linear-gradient(135deg, #8b5cf6, #ec4899);
   box-shadow: 0 8px 24px rgba(139, 92, 246, 0.38);
 }
 
@@ -4402,7 +4402,7 @@ svg.lucide {
 }
 
 .brand-mark svg.lucide {
-  stroke-width: 2.3;
+  stroke-width: 2.05;
 }
 
 .transport-play svg.lucide,
@@ -4415,4 +4415,100 @@ svg.lucide {
 .empty-arrangement-icon svg.lucide,
 .modal-icon svg.lucide {
   stroke-width: 1.75;
+}
+
+/* Drag clip to create new track skeleton placeholder */
+.new-track-dropzone {
+  opacity: 0.72;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+.new-track-dropzone.is-active {
+  opacity: 1;
+}
+
+.new-track-dropzone .track-header {
+  border-style: dashed;
+  border-color: rgba(139, 92, 246, 0.35);
+  background: rgba(139, 92, 246, 0.06);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.new-track-dropzone.is-active .track-header {
+  border-color: rgba(139, 92, 246, 0.8);
+  background: rgba(139, 92, 246, 0.14);
+}
+
+.new-track-drop-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.new-track-skeleton-bars {
+  display: flex;
+  gap: 6px;
+}
+
+.new-track-skeleton-bars span {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06), rgba(139, 92, 246, 0.25), rgba(255, 255, 255, 0.06));
+  background-size: 200% 100%;
+  animation: nova-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.new-track-skeleton-bars span:first-child {
+  width: 58%;
+}
+
+.new-track-skeleton-bars span:last-child {
+  width: 28%;
+}
+
+.new-track-dropzone .track-lane {
+  border-bottom: 1px dashed rgba(139, 92, 246, 0.32);
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(139, 92, 246, 0.03),
+    rgba(139, 92, 246, 0.03) 10px,
+    transparent 10px,
+    transparent 20px
+  );
+}
+
+.new-track-dropzone.is-active .track-lane {
+  border-bottom-color: rgba(139, 92, 246, 0.75);
+  background: rgba(139, 92, 246, 0.09);
+}
+
+.new-track-clip-skeleton {
+  position: absolute;
+  top: 11px;
+  height: 66px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(139, 92, 246, 0.9);
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.28), rgba(236, 72, 153, 0.2));
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.3);
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  pointer-events: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@keyframes nova-skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }

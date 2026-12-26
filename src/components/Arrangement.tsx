@@ -275,6 +275,8 @@ function TrackNameInput({
   );
 }
 
+const NEW_TRACK_DROP_ID = '__new_track__';
+
 export function Arrangement() {
   const project = useStudio((state) => state.project);
   const selectedTrackId = useStudio((state) => state.selectedTrackId);
@@ -573,9 +575,11 @@ export function Arrangement() {
     const deltaX = (event.clientX - drag.startX) / zoom;
     const rawStart = Math.max(0, drag.originalStart + deltaX);
     let targetTrackId = drag.originalTrackId;
-    const rows = scrollRef.current?.querySelectorAll<HTMLElement>('.track-row');
+    const rows = scrollRef.current?.querySelectorAll<HTMLElement>('.track-row[data-track-id]');
+    let lastRowBottom = -Infinity;
     rows?.forEach((row) => {
       const rect = row.getBoundingClientRect();
+      if (rect.bottom > lastRowBottom) lastRowBottom = rect.bottom;
       if (event.clientY >= rect.top && event.clientY <= rect.bottom) {
         const id = row.dataset.trackId;
         if (id) {
@@ -583,8 +587,18 @@ export function Arrangement() {
         }
       }
     });
+    const dropZone = scrollRef.current?.querySelector<HTMLElement>('.new-track-dropzone');
+    const dropRect = dropZone?.getBoundingClientRect();
+    if (
+      (dropRect && event.clientY >= dropRect.top && event.clientY <= dropRect.bottom) ||
+      (lastRowBottom > -Infinity && event.clientY > lastRowBottom + 4)
+    ) {
+      targetTrackId = NEW_TRACK_DROP_ID;
+    }
     const original = findClipInProject(project, drag.clipId)?.clip;
-    const targetTrack = project.tracks.find((track) => track.id === targetTrackId);
+    const targetTrack = targetTrackId === NEW_TRACK_DROP_ID
+      ? undefined
+      : project.tracks.find((track) => track.id === targetTrackId);
     if (original && targetTrack) {
       if (original.kind === 'audio' && targetTrack.type !== 'audio') {
         targetTrackId = drag.originalTrackId;
@@ -626,7 +640,18 @@ export function Arrangement() {
     if (!drag) {
       return;
     }
-    if (drag.moved && (drag.targetTrackId !== drag.originalTrackId || Math.abs(drag.newStart - drag.originalStart) > 0.001)) {
+    if (drag.moved && drag.targetTrackId === NEW_TRACK_DROP_ID) {
+      const found = findClipInProject(project, drag.clipId);
+      if (found) {
+        const newTrackId =
+          found.track.type === 'drum'
+            ? addDrumTrack()
+            : found.clip.kind === 'midi'
+              ? addMidiTrack()
+              : addAudioTrack();
+        moveClip(drag.clipId, newTrackId, drag.newStart);
+      }
+    } else if (drag.moved && (drag.targetTrackId !== drag.originalTrackId || Math.abs(drag.newStart - drag.originalStart) > 0.001)) {
       moveClip(drag.clipId, drag.targetTrackId, drag.newStart);
     } else {
       const rect = event.currentTarget.getBoundingClientRect();
@@ -995,6 +1020,37 @@ export function Arrangement() {
               </div>
             );
           })}
+
+          {dragPreview && draggedClipInfo && (
+            <div
+              className={`track-row new-track-dropzone ${dragPreview.targetTrackId === NEW_TRACK_DROP_ID ? 'is-active' : ''}`}
+              style={{ width: `calc(var(--track-header-w) + ${timelineWidth}px)` }}
+            >
+              <div className="track-header">
+                <span className="new-track-drop-label">
+                  <Plus size={14} />
+                  Drop to create new track
+                </span>
+                <div className="new-track-skeleton-bars" aria-hidden="true">
+                  <span />
+                  <span />
+                </div>
+              </div>
+              <div className="track-lane" style={{ width: timelineWidth }}>
+                {dragPreview.targetTrackId === NEW_TRACK_DROP_ID && (
+                  <div
+                    className="new-track-clip-skeleton"
+                    style={{
+                      left: dragPreview.start * zoom,
+                      width: Math.max(36, draggedClipInfo.clip.duration * zoom),
+                    }}
+                  >
+                    {draggedClipInfo.clip.name}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {project.tracks.length === 0 && (
             <div className="empty-arrangement" style={{ width: `calc(var(--track-header-w) + ${timelineWidth}px)` }}>

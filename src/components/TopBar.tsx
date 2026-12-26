@@ -106,7 +106,7 @@ export function TopBar() {
         <div className="brand-block">
           <div className="brand">
             <div className="brand-mark">
-              <AudioWaveform size={20} strokeWidth={2.4} />
+              <AudioWaveform size={20} />
             </div>
             <div className="brand-copy">
               <span className="brand-name">NOVA</span>
