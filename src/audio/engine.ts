@@ -1,4 +1,4 @@
-import { defaultInstrument, getProjectDuration } from '../projectUtils';
+import { defaultInstrument, getPlaybackEnd, getProjectDuration } from '../projectUtils';
 import type { LoopDefinition, Project, Track } from '../types';
 import { scheduleAutomation } from './automation';
 import { buildEffectChain, type EffectChain } from './effects';
@@ -341,6 +341,7 @@ export class AudioEngine {
       position = project.loopStart;
     }
     const projectEnd = getProjectDuration(project);
+    const stopEnd = getPlaybackEnd(project);
     const firstEnd = loopEnabled ? project.loopEnd : projectEnd;
     const when = ctx.currentTime + 0.06;
     this.startCtxTime = when;
@@ -362,7 +363,7 @@ export class AudioEngine {
       };
       scheduleNextLoop();
     } else if (!this.recording) {
-      const remaining = Math.max(0, projectEnd - position);
+      const remaining = Math.max(0, stopEnd - position);
       this.endTimer = window.setTimeout(() => {
         if (!this.playing) {
           return;
@@ -397,7 +398,7 @@ export class AudioEngine {
       return this.project.loopStart + ((raw - this.project.loopEnd) % loopLength);
     }
     if (!loopEnabled) {
-      return Math.min(raw, getProjectDuration(this.project));
+      return Math.min(raw, getPlaybackEnd(this.project));
     }
     return raw;
   }

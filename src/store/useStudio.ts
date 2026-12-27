@@ -23,6 +23,7 @@ import {
   createEmptyMidiClip,
   defaultInstrument,
   getBarDuration,
+  getPlaybackEnd,
   getProjectDuration,
   getStepDuration,
   snapTime,
@@ -935,8 +936,9 @@ export const useStudio = create<StudioState>((set, get) => ({
       return;
     }
     const project = get().project;
+    const loopEnabled = project.loopEnabled && project.loopEnd > project.loopStart + 0.05;
     let start = get().playhead;
-    if (start >= getProjectDuration(project) - 0.02) {
+    if (!loopEnabled && start >= getPlaybackEnd(project) - 0.02) {
       start = 0;
     }
     set({ isPlaying: true, playhead: start });

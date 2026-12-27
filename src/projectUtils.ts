@@ -9,9 +9,24 @@ export function getTrackEnd(track: Track): number {
   return track.clips.reduce((maximum, clip) => Math.max(maximum, getClipEnd(clip)), 0);
 }
 
+export function getContentEnd(project: Project): number {
+  return project.tracks.reduce((maximum, track) => Math.max(maximum, getTrackEnd(track)), 0);
+}
+
 export function getProjectDuration(project: Project): number {
-  const contentEnd = project.tracks.reduce((maximum, track) => Math.max(maximum, getTrackEnd(track)), 0);
-  return Math.max(8, contentEnd, project.loopEnd);
+  return Math.max(8, getContentEnd(project), project.loopEnd);
+}
+
+// The span the transport actually plays through: the loop region while looping,
+// otherwise the end of the audible clips. Keeping this separate from
+// getProjectDuration stops the seek bar from running past the music (and from
+// wrapping back to the start before the bar is full).
+export function getPlaybackEnd(project: Project): number {
+  if (project.loopEnabled && project.loopEnd > project.loopStart + 0.05) {
+    return project.loopEnd;
+  }
+  const contentEnd = getContentEnd(project);
+  return contentEnd > 0.05 ? contentEnd : getProjectDuration(project);
 }
 
 export function getBarDuration(bpm: number): number {

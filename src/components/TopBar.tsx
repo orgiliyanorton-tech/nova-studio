@@ -17,7 +17,7 @@ import {
   Timer,
   Undo2,
 } from 'lucide-react';
-import { getProjectDuration } from '../projectUtils';
+import { getPlaybackEnd } from '../projectUtils';
 import { useStudio } from '../store/useStudio';
 
 function formatBarBeat(seconds: number, bpm: number): string {
@@ -64,6 +64,8 @@ export function TopBar() {
   const [nameDraft, setNameDraft] = useState(project.name);
   const [scrub, setScrub] = useState<number | null>(null);
   const cancelName = useRef(false);
+  const playbackEnd = Math.max(0.05, getPlaybackEnd(project));
+  const scrubValue = Math.min(scrub ?? playhead, playbackEnd);
 
   useEffect(() => {
     setNameDraft(project.name);
@@ -150,8 +152,8 @@ export function TopBar() {
 
       <div className="topbar-center">
         <input className="scrub" aria-label="Seek position" type="range" min={0} step={0.01}
-          max={getProjectDuration(project)} value={scrub ?? playhead} disabled={isRecording}
-          style={{ backgroundSize: `${100 * (scrub ?? playhead) / getProjectDuration(project)}% 3px` }}
+          max={playbackEnd} value={scrubValue} disabled={isRecording}
+          style={{ backgroundSize: `${100 * scrubValue / playbackEnd}% 3px` }}
           onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); setScrub(playhead); }}
           onChange={e => scrub === null ? setPlayhead(Number(e.target.value)) : setScrub(Number(e.target.value))}
           onPointerUp={e => { setPlayhead(Number(e.currentTarget.value)); setScrub(null); }}
