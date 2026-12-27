@@ -6,7 +6,7 @@ import { Modals } from './components/Modals';
 import { Toast } from './components/Toast';
 import { TopBar } from './components/TopBar';
 import { engine } from './audio/engine';
-import { useStudio } from './store/useStudio';
+import { beginAdjustment, endAdjustment, useStudio } from './store/useStudio';
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -24,6 +24,18 @@ export default function App() {
 
   useEffect(() => {
     void useStudio.getState().init();
+    const down = (e: PointerEvent) => {
+      if (e.target instanceof Element && e.target.closest('input[type=range], .knob, .v-fader')) beginAdjustment(e.pointerId);
+    };
+    const up = (e: PointerEvent) => endAdjustment(e.pointerId);
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+    };
   }, []);
 
   useEffect(() => {
@@ -135,7 +147,7 @@ export default function App() {
         if (state.bottomTab === 'piano' && state.selectedNoteId && state.selectedClipId) {
           event.preventDefault();
           state.removeNote(state.selectedClipId, state.selectedNoteId);
-        } else if (state.selectedClipId) {
+        } else if (state.selectedClipId && (state.bottomTab === 'tracks' || window.matchMedia('(min-width: 901px)').matches)) {
           event.preventDefault();
           state.deleteClip(state.selectedClipId);
         }

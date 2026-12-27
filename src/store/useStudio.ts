@@ -14,7 +14,8 @@ import {
 import { computeWaveform } from '../audio/waveform';
 import { reduceBackgroundNoise } from '../audio/noiseReduction';
 import type { VocalAnalysis } from '../audio/vocalAnalysis';
-import { downloadBlob, encodeWav } from '../audio/wav';
+import { downloadBlob, encodeWav, type WavFormat } from '../audio/wav';
+import { analyseMix } from '../audio/loudness';
 import { INSTRUMENT_PRESETS, MASTER_PRESETS, NOTE_NAMES, SCALES, VOCAL_CHAINS, clamp, uid } from '../constants';
 import { createDemoProject } from '../demo';
 import {
@@ -43,7 +44,7 @@ import type {
   TrackType,
 } from '../types';
 
-export type BottomTab = 'mixer' | 'piano' | 'fx' | 'master' | 'automation' | 'beat';
+export type BottomTab = 'tracks' | 'mixer' | 'piano' | 'fx' | 'master' | 'automation' | 'beat';
 export type LeftTab = 'loops' | 'instruments' | 'files' | 'projects';
 export type ModalType = 'export' | 'projects' | 'shortcuts' | null;
 
@@ -173,8 +174,8 @@ interface StudioState {
   removeAutomationPoint: (trackId: string, pointId: string) => void;
   clearAutomation: (trackId: string) => void;
 
-  exportWav: () => Promise<void>;
-  exportStems: () => Promise<void>;
+  exportWav: (format: WavFormat) => Promise<void>;
+  exportStems: (format: WavFormat) => Promise<void>;
 }
 
 let toastTimer: number | null = null;
@@ -383,7 +384,7 @@ function buildStarterDrumClip(trackId: string, bpm: number, start: number, color
   };
 }
 
-function buildMasterPreset(presetName: string): { plugins: PluginInstance[]; masterVolume: number } {
+export function buildMasterPreset(presetName: string): { plugins: PluginInstance[]; masterVolume: number } {
   const preset = MASTER_PRESETS[presetName] ?? MASTER_PRESETS.Streaming;
   const make = (type: PluginType, overrides: Record<string, number> = {}) => {
     const plugin = createPlugin(type);
@@ -485,6 +486,13 @@ function rememberProject(id: string): void {
   try { localStorage.setItem(LAST_PROJECT_KEY, id); } catch {}
 }
 
+// A continuous fader/knob gesture occupies just one undo step.
+let gesture: { pointer: number; last?: Project } | null = null;
+export function beginAdjustment(pointer: number) { gesture = { pointer }; }
+export function endAdjustment(pointer: number) {
+  if (gesture?.pointer === pointer) gesture = null;
+}
+
 function commitProject(
   get: Getter,
   set: Setter,
@@ -494,7 +502,9 @@ function commitProject(
   const current = get().project;
   const updated = updater(current);
   const next: Project = { ...updated, updatedAt: Date.now() };
-  const history = options.history === false ? get().history : [...get().history, current].slice(-60);
+  const continuing = gesture?.last === current;
+  if (gesture) gesture.last = next;
+  const history = options.history === false || continuing ? get().history : [...get().history, current].slice(-60);
   const future = options.history === false ? get().future : [];
   set({ project: next, history, future, dirty: true });
   if (options.sync === 'mixer') {
@@ -1064,7 +1074,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     commitProject(get, set, (project) => ({ ...project, tracks: [...project.tracks, track] }), {
       sync: 'graph',
     });
-    set({ selectedTrackId: track.id, selectedClipId: null, bottomTab: 'mixer' });
+    set({ selectedTrackId: track.id, selectedClipId: null, bottomTab: window.matchMedia('(max-width: 900px)').matches ? 'tracks' : 'mixer' });
     return track.id;
   },
 
@@ -1416,7 +1426,7 @@ export const useStudio = create<StudioState>((set, get) => ({
       selectedTrackId: found.track.id,
       selectedNoteId: null,
     };
-    if (found.clip.kind === 'midi') {
+    if (found.clip.kind === 'midi' && !window.matchMedia('(max-width: 900px)').matches) {
       nextState.bottomTab = found.track.type === 'drum' ? 'beat' : 'piano';
     }
     set(nextState);
@@ -2129,7 +2139,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     );
   },
 
-  exportWav: async () => {
+  exportWav: async ({ sampleRate, bits }) => {
     if (get().exporting) {
       return;
     }
@@ -2138,10 +2148,17 @@ export const useStudio = create<StudioState>((set, get) => ({
     await new Promise((resolve) => window.setTimeout(resolve, 60));
     try {
       const project = get().project;
-      const buffer = await renderProjectToBuffer(project, engine.getBuffers());
-      const blob = encodeWav(buffer);
+      const buffer = await renderProjectToBuffer(project, engine.getBuffers(), { sampleRate });
+      let report = '';
+      if (sampleRate === 48000) {
+        try {
+          const { lufs, peakDb } = analyseMix(buffer);
+          report = ` · ${lufs.toFixed(1)} LUFS-I est. · ${peakDb.toFixed(1)} dBFS${peakDb > 0 ? ' (clipped)' : ''}`;
+        } catch { report = ' · No measurable signal'; }
+      }
+      const blob = encodeWav(buffer, bits);
       downloadBlob(blob, `${safeFileName(project.name)}.wav`);
-      get().showToast('WAV mixdown exported');
+      get().showToast(`WAV exported${report}`);
     } catch (error) {
       console.error(error);
       get().showToast(error instanceof Error && error.message === 'No audible clips to export' ? error.message : 'Mixdown export failed');
@@ -2150,7 +2167,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     }
   },
 
-  exportStems: async () => {
+  exportStems: async ({ sampleRate, bits }) => {
     if (get().exporting) {
       return;
     }
@@ -2164,10 +2181,10 @@ export const useStudio = create<StudioState>((set, get) => ({
         const track = tracks[index];
         get().showToast(`Rendering stem ${index + 1}/${tracks.length}: ${track.name}`);
         const buffer = await renderProjectToBuffer(project, engine.getBuffers(), {
-          trackIds: [track.id],
+          sampleRate, trackIds: [track.id],
           tailSeconds: 1.5,
         });
-        const blob = encodeWav(buffer);
+        const blob = encodeWav(buffer, bits);
         downloadBlob(blob, `${safeFileName(project.name)} — ${safeFileName(track.name)}.wav`);
         await new Promise((resolve) => window.setTimeout(resolve, 220));
       }

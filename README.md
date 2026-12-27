@@ -12,7 +12,7 @@ A browser-native music production studio inspired by BandLab, built with React +
 
 ### Arrangement & Timeline
 - Audio editing: select a clip and click it or the ruler to position the playhead; use **Split at playhead**, or mark a range with **Set range start/end** and choose **Silence range**. Drag the clip edges to trim. Clip gain and fade durations are editable in the same toolbar; Undo restores edits. Set Snap to Off for free positioning.
-- On desktop, drag the divider above the studio panels (or use the arrow keys while it is focused) to resize them. On phones, use the show/hide control.
+- On desktop, resize the panels using the divider or expand one with the arrow icon. On phones, switch between Tracks, Mixer, FX, Master and Tools using the bottom bar.
 - Drag the white handles on an audio clip to adjust its fades. Right-click or long-press an audio track or clip, or use its action menu, to apply a gentle noise gate to that track. This reduces low-level background noise; it is not AI source separation. Undo restores the original audio.
 - The most recently opened saved project is restored at startup. Changes are saved locally in the browser; use Save before closing to ensure the latest edits have finished saving.
 - ترک‌های چندگانه (Audio / MIDI / Drum) با جابه‌جایی، تغییر اندازه، کپی و حذف کلیپ‌ها
@@ -32,6 +32,10 @@ A browser-native music production studio inspired by BandLab, built with React +
 - میکسر با فیدر، پن، متر سطح، Mute/Solo و Auto-Mix
 - ۹ افکت Insert: **Aurora EQ, Glue Compressor, Velvet Reverb, Echo Lab, Wide Chorus, Heat Saturation, Ladder Filter, Lo-Fi Crusher, NOVA Maximizer**
 - **Mastering Suite** با پریست‌های **Clean / Streaming / Club / Warm / Vocal Pop / Vocal Warm**
+- دکمه‌های **Before / After** و **Mono** فقط برای شنیدن‌اند. خروجی WAV همیشه استریو، با زنجیرهٔ مستر و فیدر خروجی رندر می‌شود.
+- در **Master → Mix check → Analyze** بلندی یکپارچهٔ تخمینی (LUFS-I) و بیشینهٔ نمونه‌ها (dBFS) را ببینید. اندازه‌گیری با نرخ ۴۸ کیلوهرتز برای پروژه‌های تا ۵ دقیقه انجام می‌شود؛ True Peak نیست.
+- **Apply** فقط بهرهٔ خروجی را با در نظر گرفتن سقف ‎−۱ dBFS و محدودهٔ فیدر تغییر می‌دهد و ممکن است به عدد هدف نرسد. پس از تغییر دوباره Analyze بزنید.
+- **Maximizer** سقف پیک نمونه را بعد از Makeup کنترل می‌کند. در مرورگرهای دارای AudioWorklet از کنترل یکپارچهٔ دو کانال با نگاه به بلوک بعدی استفاده می‌شود. تغییر فیدر خروجی یا افزودن افکت بعد از Maximizer می‌تواند سطح را مجدداً بالا ببرد.
 - **Automation** برای ولوم
 
 ### Vocal Studio (میکس و مسترینگ وکال)
@@ -47,24 +51,28 @@ A browser-native music production studio inspired by BandLab, built with React +
 - NOVA Autotune includes an adjustable **Formant** control. Start around 50–75% to retain more vocal character during pitch shifts; 0% disables the additional processing. Existing projects default to 0% to preserve their sound. This is an approximate LPC-based vocal algorithm, not a guarantee of artifact-free results, especially for polyphonic audio or large pitch shifts.
 - While recording, a red region grows on the selected audio track and displays a live microphone waveform. A quiet-input indicator appears when the microphone level is very low. The microphone is not routed to the speakers by this preview.
 - ضبط میکروفون مستقیم روی کلیپ صوتی
-- خروجی **WAV** (میکس‌داون کامل) و **Stems** (خروجی هر ترک به‌صورت جداگانه)
+- خروجی **WAV** و **Stems** با نرخ ۴۴٫۱ یا ۴۸ کیلوهرتز و عمق ۱۶ یا ۲۴ بیت. مرورگر ممکن است برای دانلود هم‌زمان چند فایل اجازه بخواهد.
 - ذخیره‌ی خودکار در **IndexedDB** + خروجی/ورودی فایل پروژه‌ی `.nova.json`
 
 ### UX
 - رابط کاربری تیره و نئونی، کاملاً ریسپانسیو (دسکتاپ، تبلت و موبایل)
-- در موبایل/تبلت: کتابخانه به‌صورت کشوی کناری (drawer) باز می‌شود، نوار ترنسپورت و تنظیمات سشن (BPM / Key / Scale / Snap) در دو ردیف جمع‌وجور قرار می‌گیرند و پنل پایین با تب‌های افقی قابل اسکرول است
+- در موبایل، نوار پخش و جابه‌جایی در زمان پایین صفحه قرار دارد. در **Mixer** برای تنظیم دقیق روی نام ترک بزنید. برای ویرایش نت‌ها از **Tracks → Edit notes** یا **Tools** استفاده کنید.
 - هدف‌های لمسی بزرگ‌تر (دکمه‌های ≥۳۶–۴۴px)، پشتیبانی از safe-area و `100dvh`، جلوگیری از زوم ناخواسته و اسکرول افقی صفحه
 - چیدمان بهینه برای موبایل افقی (landscape) و نمایشگرهای کوچک
 - Undo/Redo، میان‌برهای کیبورد (Space, Return, R, L, M, Ctrl+Z, Ctrl+Shift+Z, Ctrl+S, Delete, Esc)
 - بستن کشوی کتابخانه با Esc، کلیک روی پس‌زمینه یا انتخاب آیتم
-- پروژه‌ی دمو آماده در اولین اجرا
+- در میکسر خالی، از **Import** برای افزودن فایل صوتی یا **Demo** برای اجرای پروژهٔ نمونه استفاده کنید.
 
 ---
 
 ## 🚀 اجرا / Run
 
+برای امتحان سریع روی کامپیوتر، پس از استخراج ZIP فایل `NOVA-Studio.html` را با Chrome یا Edge باز کنید. فایل `dist/index.html` را مستقیم باز نکنید؛ برای استفاده روی گوشی، محتوای پوشهٔ `dist` را روی میزبانی استاتیک HTTPS قرار دهید و آدرس آن را روی گوشی باز کنید. دسترسی میکروفون، ذخیره‌سازی محلی و AudioWorklet به پشتیبانی و مجوزهای مرورگر وابسته‌اند. پروژهٔ مهم را با **Export project** به شکل فایل مستقل ذخیره کنید.
+
+### توسعه از روی سورس
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -74,6 +82,7 @@ npm run dev
 
 ```bash
 npm run build      # خروجی در پوشه‌ی dist/
+node portable.mjs  # تولید نسخهٔ تک‌فایلی پس از بیلد
 npm run preview    # پیش‌نمایش بیلد نهایی
 npm run typecheck  # بررسی تایپ‌ها
 ```

@@ -336,13 +336,24 @@ function createMaximizer(ctx: BaseAudioContext): EffectInstance {
   const input = ctx.createGain();
   const output = ctx.createGain();
   const compressor = ctx.createDynamicsCompressor();
-  const limiter = ctx.createDynamicsCompressor();
+  const limiter = isWorkletReady(ctx)
+    ? new AudioWorkletNode(ctx, 'nova-peak-limiter', { outputChannelCount: [2] })
+    : ctx.createDynamicsCompressor();
   const makeup = ctx.createGain();
   compressor.ratio.value = 3;
   compressor.knee.value = 10;
-  limiter.ratio.value = 20;
-  limiter.knee.value = 0;
-  input.connect(compressor).connect(limiter).connect(makeup).connect(output);
+  input.connect(compressor).connect(makeup).connect(limiter);
+  if ('parameters' in limiter) {
+    limiter.connect(output);
+  } else {
+    // Fallback for contexts without AudioWorklet. Bound compressor overshoot.
+    limiter.ratio.value = 20;
+    limiter.knee.value = 0;
+    limiter.attack.value = 0.001;
+    const guard = ctx.createWaveShaper();
+    guard.curve = new Float32Array([-1, 0, 1]);
+    limiter.connect(guard).connect(output);
+  }
   return {
     input,
     output,
@@ -350,10 +361,19 @@ function createMaximizer(ctx: BaseAudioContext): EffectInstance {
       compressor.threshold.value = params.threshold ?? -12;
       compressor.attack.value = 0.006;
       compressor.release.value = (params.release ?? 0.12) * 2.2;
-      limiter.threshold.value = params.ceiling ?? -0.8;
-      limiter.attack.value = 0.001;
-      limiter.release.value = params.release ?? 0.12;
-      makeup.gain.value = dbToGain(params.makeup ?? 3);
+      const ceiling = params.ceiling ?? -0.8;
+      const release = params.release ?? 0.12;
+      const boost = dbToGain(params.makeup ?? 3);
+      if ('parameters' in limiter) {
+        limiter.parameters.get('ceiling')!.value = ceiling;
+        limiter.parameters.get('release')!.value = release;
+        makeup.gain.value = boost;
+      } else {
+        limiter.threshold.value = 0;
+        limiter.release.value = release;
+        output.gain.value = dbToGain(ceiling);
+        makeup.gain.value = boost / output.gain.value;
+      }
     },
     dispose() {
       input.disconnect();

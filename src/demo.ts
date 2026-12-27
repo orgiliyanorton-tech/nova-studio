@@ -181,7 +181,7 @@ export function createDemoProject(): Project {
     timeSignature: [4, 4],
     key: 'C',
     scale: 'Minor',
-    masterVolume: 0.9,
+    masterVolume: 0.65,
     masterPlugins: createMasterChain(),
     tracks: [drums, bass, keys, arp, pad],
     loopEnabled: false,

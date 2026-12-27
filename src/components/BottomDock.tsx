@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import {
   Activity,
-  ChevronDown,
-  ChevronUp,
+  PanelsTopLeft,
+  ListMusic,
   Drum,
   Gauge,
   Maximize2,
@@ -28,9 +28,26 @@ const TABS: { id: BottomTab; label: string; icon: typeof SlidersHorizontal }[] =
   { id: 'automation', label: 'Automation', icon: Activity },
 ];
 
+function PhoneNav() {
+  const tab = useStudio(s => s.bottomTab);
+  const go = useStudio(s => s.setBottomTab);
+  const [open, setOpen] = useState(false);
+  const tools = TABS.filter(t => ['piano','beat','automation'].includes(t.id));
+  const currentTool = tools.find(t => t.id === tab);
+  const items = [{ id: 'tracks' as const, label: 'Tracks', icon: ListMusic }, ...TABS.filter(t => !tools.includes(t))];
+  const choose = (id: BottomTab) => { setOpen(false); go(id); };
+  return <nav className="phone-nav" aria-label="Studio">
+    {open && <><button className="tools-shade" aria-label="Close tools" onClick={() => setOpen(false)} />
+      <div className="tool-pop">{tools.map(({id,label,icon: Icon}) => <button key={id} onClick={() => choose(id)}><Icon size={19}/>{label}</button>)}</div></>}
+    {items.map(({id, label, icon: Icon}) => <button key={id} aria-pressed={tab === id} onClick={() => choose(id)}>
+      <Icon size={20}/>{id === 'master' ? 'Master' : id === 'fx' ? 'FX' : label}
+    </button>)}
+    <button aria-expanded={open} aria-pressed={!!currentTool || open} onClick={() => setOpen(!open)}><PanelsTopLeft size={20}/>{currentTool?.label || 'Tools'}</button>
+  </nav>;
+}
+
 export function BottomDock() {
   const bottomTab = useStudio((state) => state.bottomTab);
-  const [expanded, setExpanded] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const [height, setHeight] = useState<number | null>(null);
   const resize = useRef<{ startY: number; height: number } | null>(null);
@@ -42,18 +59,17 @@ export function BottomDock() {
   const selectedClip = selectedTrack?.clips.find((clip) => clip.id === selectedClipId);
 
   useEffect(() => {
-    setExpanded(true);
-  }, [bottomTab]);
-
-  useEffect(() => {
     const media = window.matchMedia('(min-width: 901px)');
-    const onChange = () => { if (media.matches) setFullscreen(false); };
+    const onChange = () => {
+      setFullscreen(false);
+      if (media.matches && useStudio.getState().bottomTab === 'tracks') setBottomTab('mixer');
+    };
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
   }, []);
 
   return (
-    <section className={`bottom-dock ${expanded ? '' : 'is-collapsed'} ${fullscreen ? 'is-fullscreen' : ''}`} style={height === null ? undefined : { '--dock-height': `${height}px` } as CSSProperties}>
+    <section className={`bottom-dock ${bottomTab === 'tracks' ? 'tracks-open' : ''} ${fullscreen ? 'focus-panel' : ''}`} style={height === null ? undefined : { '--dock-height': `${height}px` } as CSSProperties}>
       <div className="dock-resizer" role="separator" aria-label="Resize studio panel (double-click to reset)" aria-orientation="horizontal" tabIndex={0}
         title="Drag to resize · Double-click to reset height"
         onDoubleClick={() => setHeight(null)}
@@ -76,34 +92,7 @@ export function BottomDock() {
           const current = event.currentTarget.parentElement?.getBoundingClientRect().height ?? 336;
           setHeight(Math.max(120, Math.min(available - 160, current + (event.key === 'ArrowUp' ? 24 : -24))));
         }} />
-      <div className="dock-mobile-controls">
-      <button
-        className="dock-mobile-toggle"
-        type="button"
-        onClick={() => {
-          if (expanded) setFullscreen(false);
-          setExpanded((previous) => !previous);
-        }}
-        aria-expanded={expanded}
-        aria-controls="studio-dock-content"
-      >
-        {expanded ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-        <span>{expanded ? 'Hide studio panels' : 'Show studio panels'}</span>
-      </button>
-      {expanded && (
-        <button
-          className="dock-fullscreen-toggle"
-          type="button"
-          onClick={() => setFullscreen((previous) => !previous)}
-          aria-label={fullscreen ? 'Exit full screen studio panels' : 'Expand studio panels to full screen'}
-          aria-pressed={fullscreen}
-          title={fullscreen ? 'Exit full screen' : 'Full screen'}
-        >
-          {fullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-          <span>{fullscreen ? 'Restore' : 'Full screen'}</span>
-        </button>
-      )}
-      </div>
+      <PhoneNav />
       <div className="dock-content" id="studio-dock-content">
       <div className="dock-tabs">
         <div className="dock-tab-list" role="tablist" aria-label="Studio panels">
@@ -124,6 +113,9 @@ export function BottomDock() {
             );
           })}
         </div>
+        <button className="icon-button" onClick={() => setFullscreen(!fullscreen)} title={fullscreen ? 'Restore timeline' : 'Expand panel'}>
+          {fullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}
+        </button>
         <div className="dock-context">
           {selectedClip ? (
             <>

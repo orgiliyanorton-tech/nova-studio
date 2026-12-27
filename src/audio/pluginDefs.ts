@@ -116,7 +116,7 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
     name: 'NOVA Maximizer',
     shortName: 'MAX',
     category: 'Master',
-    description: 'Two-stage loudness maximizer with transparent peak control.',
+    description: 'Compression and makeup gain followed by a stereo-linked sample peak limiter.',
     accent: '#22c55e',
     params: [
       { key: 'threshold', label: 'Threshold', min: -30, max: 0, step: 0.5, unit: 'dB', defaultValue: -12 },

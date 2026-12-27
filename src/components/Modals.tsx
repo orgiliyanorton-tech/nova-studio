@@ -1,4 +1,5 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import type { WavFormat } from '../audio/wav';
 import {
   Check,
   Download,
@@ -60,6 +61,7 @@ function ModalShell({
 }
 
 function ExportModal() {
+  const [format, setFormat] = useState<WavFormat>({ sampleRate: 48000, bits: 24 });
   const project = useStudio((state) => state.project);
   const exporting = useStudio((state) => state.exporting);
   const exportWav = useStudio((state) => state.exportWav);
@@ -96,6 +98,15 @@ function ExportModal() {
         </div>
       </div>
 
+      <div className="wav-format">
+        <strong>WAV</strong>
+        <select aria-label="Sample rate" value={format.sampleRate} onChange={e => setFormat({...format, sampleRate: e.target.value === '48000' ? 48000 : 44100})}>
+          <option value="44100">44.1 kHz</option><option value="48000">48 kHz</option>
+        </select>
+        <select aria-label="PCM depth" value={format.bits} onChange={e => setFormat({...format, bits: e.target.value === '24' ? 24 : 16})}>
+          <option value="16">16-bit</option><option value="24">24-bit</option>
+        </select>
+      </div>
       <div className="export-options">
         <article className="export-option featured">
           <div className="export-option-icon">
@@ -103,9 +114,9 @@ function ExportModal() {
           </div>
           <div className="export-option-copy">
             <strong>WAV Mixdown</strong>
-            <span>Stereo 16-bit PCM · 44.1 kHz · effects, automation and master chain included</span>
+            <span>Stereo PCM · Full master chain{format.sampleRate === 48000 && ' · Pre-encode LUFS & peak report'}</span>
           </div>
-          <button className="primary-button" onClick={() => void exportWav()} disabled={exporting}>
+          <button className="primary-button" onClick={() => void exportWav(format)} disabled={exporting}>
             {exporting ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
             {exporting ? 'Rendering…' : 'Export WAV'}
           </button>
@@ -119,7 +130,7 @@ function ExportModal() {
             <strong>Track Stems</strong>
             <span>One WAV per track for mixing elsewhere or archiving individual parts</span>
           </div>
-          <button className="ghost-button" onClick={() => void exportStems()} disabled={exporting}>
+          <button className="ghost-button" onClick={() => void exportStems(format)} disabled={exporting}>
             {exporting ? <Loader2 size={15} className="spin" /> : <Layers size={15} />}
             Export stems
           </button>
@@ -171,8 +182,7 @@ function ExportModal() {
       <div className="modal-note">
         <Check size={14} />
         <span>
-          Export renders offline with the full signal path. The metronome and loop region are not included in
-          exported audio.
+          Offline render ignores Before, Mono, the metronome and the loop region.
         </span>
       </div>
     </ModalShell>

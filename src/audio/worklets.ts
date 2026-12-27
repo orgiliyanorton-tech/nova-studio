@@ -426,6 +426,53 @@ class NovaDeesserProcessor extends AudioWorkletProcessor {
   }
 }
 registerProcessor('nova-deesser', NovaDeesserProcessor);
+
+// Render the previous quantum while inspecting the next one. Both channels
+// share the same envelope so peaks cannot shift the stereo image.
+class NovaPeakLimiter extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      {name: 'ceiling', defaultValue: -0.8, minValue: -6, maxValue: 0, automationRate: 'k-rate'},
+      {name: 'release', defaultValue: 0.12, minValue: 0.02, maxValue: 0.5, automationRate: 'k-rate'}
+    ];
+  }
+  constructor() {
+    super();
+    this.gain = 1;
+    this.peak = 0;
+    this.left = new Float32Array(128);
+    this.right = new Float32Array(128);
+  }
+  process(inputs, outputs, params) {
+    const [l, r = l] = inputs[0];
+    const [outL, outR] = outputs[0];
+    const n = outL.length;
+    if (this.left.length !== n) {
+      this.left = new Float32Array(n);
+      this.right = new Float32Array(n);
+    }
+    let peak = 0;
+    if (l) {
+      for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]));
+    }
+    const ceiling = Math.pow(10, params.ceiling[0] / 20);
+    const currentLimit = ceiling / Math.max(ceiling, this.peak);
+    const start = Math.min(currentLimit, this.gain);
+    const recovery = 1 - (1 - start) * Math.exp(-n / (params.release[0] * sampleRate));
+    const end = Math.min(recovery, currentLimit, ceiling / Math.max(ceiling, peak));
+    for (let i = 0; i < n; i++) {
+      const gain = start + (end - start) * (i + 1) / n;
+      outL[i] = this.left[i] * gain;
+      outR[i] = this.right[i] * gain;
+      this.left[i] = l ? l[i] : 0;
+      this.right[i] = r ? r[i] : 0;
+    }
+    this.gain = end;
+    this.peak = peak;
+    return true;
+  }
+}
+registerProcessor('nova-peak-limiter', NovaPeakLimiter);
 `;
 
 let workletUrl: string | null = null;
@@ -434,7 +481,10 @@ const loadingPromises = new WeakMap<BaseAudioContext, Promise<void>>();
 
 function getWorkletUrl(): string {
   if (!workletUrl) {
-    workletUrl = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: 'application/javascript' }));
+    // Local HTML files have opaque origins; Chromium rejects blob:null worklet modules.
+    workletUrl = location.protocol === 'file:'
+      ? `data:text/javascript;charset=utf-8,${encodeURIComponent(WORKLET_SOURCE)}`
+      : URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: 'application/javascript' }));
   }
   return workletUrl;
 }

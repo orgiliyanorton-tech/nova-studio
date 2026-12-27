@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
+import './studio.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -22,10 +23,9 @@ const ensureMeta = (attr: 'property' | 'name', key: string, content: string) => 
 ensureMeta('property', 'og:url', window.location.href);
 ensureMeta('property', 'og:image', new URL('./favicon.svg', window.location.href).href);
 
-if ('serviceWorker' in navigator && location.port !== '5173') {
+if (location.protocol !== 'file:' && 'serviceWorker' in navigator && location.port !== '5173') {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
-      void reg.update();
-    });
+    void navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .catch(() => console.warn('Offline cache unavailable in this browser.'));
   });
 }

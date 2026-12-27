@@ -922,6 +922,11 @@ export function Arrangement() {
       {selectedAudio && (
         <div className="clip-edit-toolbar" aria-label="Clip editing">
           <span className="clip-edit-badge">{selectedAudio.name}</span>
+          {selectedAudio.kind === 'midi' && (
+            <button className="mini-action primary" onClick={() => setBottomTab(project.tracks.find(t => t.id === selectedAudio.trackId)?.type === 'drum' ? 'beat' : 'piano')}>
+              Edit notes
+            </button>
+          )}
           {audioClip && (
             <>
               <button className="mini-action primary" onClick={() => splitAudioClip(audioClip.id, playhead)}>

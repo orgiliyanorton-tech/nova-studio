@@ -1,168 +1,102 @@
 import { useEffect, useState } from 'react';
-import { Gauge, Plus, Power, Wand2 } from 'lucide-react';
+import { Activity, CircleDot, Disc3, Headphones, Mic2, Plus, Radio, Waves, Zap } from 'lucide-react';
 import { engine } from '../audio/engine';
+import { analyseMix } from '../audio/loudness';
+import { getExportContentEnd, renderProjectToBuffer } from '../audio/render';
 import { PLUGIN_LIST } from '../audio/pluginDefs';
-import { MASTER_PRESETS, gainToDb } from '../constants';
-import { useStudio } from '../store/useStudio';
-import type { PluginType } from '../types';
-import { Knob, LevelMeter } from './controls';
+import { MASTER_PRESETS } from '../constants';
+import { buildMasterPreset, useStudio } from '../store/useStudio';
+import type { PluginInstance, PluginType, Project } from '../types';
+import { MasterFader, OutputMeter, Trim } from './MixControls';
 import { PluginChainList } from './PluginCard';
 
+const icons = [Waves, Radio, Zap, Disc3, Mic2, Headphones];
+const signature = (plugins: PluginInstance[]) => JSON.stringify(plugins.map(({type, enabled, params}) => [type, enabled, params]));
+const presets = Object.keys(MASTER_PRESETS).map((name, i) => ({ name, Icon: icons[i], key: signature(buildMasterPreset(name).plugins) }));
+
+function LoudnessCheck({project}: {project: Project}) {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ lufs: number; peakDb: number; project: Project }>();
+  const [target, setTarget] = useState(-14);
+  const { showToast, setMasterVolume } = useStudio.getState();
+  async function scan() {
+    const buffers = engine.getBuffers();
+    const length = getExportContentEnd(project, buffers);
+    if (!length) return showToast('Add or unmute a clip to measure your mix.');
+    if (length > 300) return showToast('Mix check supports up to 5 minutes to limit memory use.');
+    setBusy(true);
+    try {
+      const audio = await renderProjectToBuffer(project, buffers, {sampleRate: 48000});
+      const values = analyseMix(audio);
+      if (useStudio.getState().project === project) setResult({project, ...values});
+      else showToast('Mix changed. Run the check again.');
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Could not measure this mix.');
+    } finally { setBusy(false); }
+  }
+  const reading = result?.project === project ? result : null;
+  const delta = reading ? Math.min(target - reading.lufs, -1 - reading.peakDb, 20 * Math.log10(1.5 / project.masterVolume)) : 0;
+  return <div className="check-mix">
+    <div><div><h3>Mix check</h3><small>Full mix · 48 kHz · Stereo</small></div>
+      <button className="tint" disabled={busy} onClick={scan}><Activity size={16}/>{busy ? 'Measuring…' : 'Analyze'}</button>
+    </div>
+    {reading && <>
+      <p>Est. {reading.lufs.toFixed(1)} LUFS-I · Sample peak {reading.peakDb.toFixed(1)} dBFS</p>
+      <div><select aria-label="Target loudness" value={target} onChange={e => setTarget(Number(e.target.value))}>
+        {[-10,-12,-14,-16,-18,-23].map(n => <option value={n} key={n}>{n} LUFS</option>)}
+      </select>
+      <button disabled={Math.abs(delta) < .05} className="tint" onClick={() => {
+        setMasterVolume(project.masterVolume * 10 ** (delta / 20));
+        showToast('Output gain updated. Analyze again to verify.');
+      }}>{Math.abs(delta) < .05 ? 'No trim' : `Apply ${delta > 0 ? '+' : ''}${delta.toFixed(1)} dB`}</button></div>
+      <small>Gain only · limited by −1 dBFS sample peak and fader range. Not a true-peak measurement.</small>
+    </>}
+  </div>;
+}
+
 export function Mastering() {
-  const project = useStudio((state) => state.project);
-  const applyMasterPreset = useStudio((state) => state.applyMasterPreset);
-  const addPlugin = useStudio((state) => state.addPlugin);
-  const removePlugin = useStudio((state) => state.removePlugin);
-  const togglePlugin = useStudio((state) => state.togglePlugin);
-  const updatePluginParam = useStudio((state) => state.updatePluginParam);
-  const movePlugin = useStudio((state) => state.movePlugin);
-  const reorderPlugin = useStudio((state) => state.reorderPlugin);
-  const setMasterVolume = useStudio((state) => state.setMasterVolume);
-  const [level, setLevel] = useState(0);
-  const [activePreset, setActivePreset] = useState<string | null>(null);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      const next = engine.getMasterLevel();
-      setLevel((prev) => (Math.abs(prev - next) < 0.004 ? prev : next));
-    }, 70);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const db = gainToDb(project.masterVolume);
-  const anyMasterEnabled = project.masterPlugins.some((plugin) => plugin.enabled);
-  const toggleAllMasterPlugins = () => {
-    const shouldEnable = !anyMasterEnabled;
-    for (const plugin of project.masterPlugins) {
-      if (plugin.enabled !== shouldEnable) {
-        togglePlugin('master', plugin.id);
-      }
-    }
-  };
-
-  return (
-    <div className="mastering-panel">
-      <div className="panel-heading">
-        <div className="panel-title-with-icon">
-          <div className="panel-track-icon master-icon">
-            <Gauge size={15} />
-          </div>
-          <div>
-            <span className="eyebrow">Final Stage · Loudness & Tone</span>
-            <h3>Mastering Suite</h3>
-          </div>
+  const project = useStudio(s => s.project);
+  const { applyMasterPreset, addPlugin, removePlugin, togglePlugin, updatePluginParam, movePlugin, reorderPlugin, setMasterVolume } = useStudio.getState();
+  const [before, compare] = useState(false);
+  const [mono, setMono] = useState(false);
+  useEffect(() => { engine.setMonitor(before, mono); }, [before, mono]);
+  useEffect(() => () => engine.setMonitor(false, false), []);
+  const key = signature(project.masterPlugins);
+  const active = presets.find(p => p.key === key)?.name;
+  return <section className="finish">
+    <div className="mix-heading">
+      <h2>Master</h2>
+      <div className="segment"><button aria-pressed={before} onClick={() => compare(true)}>Before</button><button aria-pressed={!before} onClick={() => compare(false)}>After</button></div>
+      <button className="mono" aria-pressed={mono} onClick={() => setMono(!mono)}><CircleDot size={15}/>Mono</button>
+    </div>
+    <div className="finish-scroll">
+      <div className="finish-main">
+        <div className="monitor-card">
+          <div className="monitor-title"><span className="overline">{mono ? 'MONO' : 'STEREO'} · {before ? 'DRY' : 'MASTER'} / dBFS</span><span>Tap peak to reset</span></div>
+          <OutputMeter detailed mode={`${before}${mono}${active}`}/>
+          <MasterFader/>
+          <div className="fine-row"><small>Output gain</small><Trim value={project.masterVolume} onChange={setMasterVolume}/></div>
+          {(before || mono) && <p>Monitor only. Export uses the stereo master.</p>}
         </div>
-        <div className="panel-heading-actions">
-          {project.masterPlugins.length > 0 && (
-            <button
-              type="button"
-              className={`mini-action ${anyMasterEnabled ? '' : 'is-bypassed-pill'}`}
-              onClick={toggleAllMasterPlugins}
-              title={anyMasterEnabled ? 'Bypass master chain to compare before/after' : 'Enable master chain'}
-            >
-              <Power size={13} />
-              {anyMasterEnabled ? 'A/B Compare' : 'Master Bypassed'}
-            </button>
-          )}
-          <label className="add-plugin-select">
-            <Plus size={14} />
-            <select
-              value=""
-              onChange={(event) => {
-                const type = event.target.value as PluginType;
-                if (type) {
-                  addPlugin('master', type);
-                }
-                event.target.value = '';
-              }}
-              aria-label="Add master effect"
-            >
-              <option value="">Add master processor…</option>
-              {PLUGIN_LIST.filter((plugin) => plugin.type !== 'autotune').map((plugin) => (
-                <option key={plugin.type} value={plugin.type}>
-                  {plugin.name} · {plugin.category}
-                </option>
-              ))}
+        <div className="styles-head"><h3>Mastering styles</h3><small>{active || 'Custom chain'}</small></div>
+        <div className="styles-grid">{presets.map(({name, Icon}) => <button key={name} aria-pressed={name === active} title={MASTER_PRESETS[name].description} onClick={() => { compare(false); applyMasterPreset(name); }}><Icon size={18}/>{name}</button>)}</div>
+        {active && <p>{MASTER_PRESETS[active].description}</p>}
+        <LoudnessCheck project={project}/>
+      </div>
+      <div className="finish-chain">
+        <div className="styles-head"><h3>Master chain</h3>
+          <label className="add-plugin-select"><Plus size={14}/>
+            <select aria-label="Add master effect" value="" onChange={e => { if (e.target.value) addPlugin('master', e.target.value as PluginType); }}>
+              <option value="">Add effect</option>
+              {PLUGIN_LIST.filter(p => p.type !== 'autotune').map(p => <option key={p.type} value={p.type}>{p.name} · {p.category}</option>)}
             </select>
           </label>
         </div>
-      </div>
-
-      <div className="mastering-content">
-        <aside className="master-control-card">
-          <div className="master-card-top">
-            <span className="pro-pill">PRO</span>
-            <span className="master-stereo">STEREO OUT</span>
-          </div>
-          <div className="master-meter-wrap">
-            <LevelMeter level={level} />
-            <div className="master-meter-scale">
-              <span>0</span>
-              <span>-6</span>
-              <span>-12</span>
-              <span>-24</span>
-              <span>-48</span>
-            </div>
-          </div>
-          <div className="master-volume-row">
-            <Knob
-              value={project.masterVolume}
-              min={0}
-              max={1.5}
-              step={0.01}
-              label="Master"
-              accent="#22c55e"
-              size={64}
-              formatValue={(value) => {
-                const valueDb = gainToDb(value);
-                return valueDb <= -60 ? '-∞ dB' : `${valueDb > 0 ? '+' : ''}${valueDb.toFixed(1)} dB`;
-              }}
-              onChange={setMasterVolume}
-              onReset={() => setMasterVolume(0.9)}
-            />
-            <div className="master-readout">
-              <span>Output gain</span>
-              <strong>{db <= -60 ? '-∞' : `${db > 0 ? '+' : ''}${db.toFixed(1)}`} dB</strong>
-              <small>{project.masterPlugins.filter((plugin) => plugin.enabled).length} processors active</small>
-            </div>
-          </div>
-          <div className="master-presets">
-            <div className="section-label">
-              <span>Mastering presets</span>
-              <Wand2 size={13} />
-            </div>
-            <div className="master-preset-grid">
-              {Object.entries(MASTER_PRESETS).map(([name, preset]) => (
-                <button
-                  key={name}
-                  className={`master-preset ${activePreset === name ? 'is-active' : ''}`}
-                  onClick={() => {
-                    setActivePreset(name);
-                    applyMasterPreset(name);
-                  }}
-                  title={preset.description}
-                >
-                  <strong>{name}</strong>
-                  <span>{preset.plugins.length} stages</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </aside>
-
-        <PluginChainList
-          plugins={project.masterPlugins}
-          scopeKey="master"
-          className="master-chain"
-          emptyTitle="Your master bus is clean"
-          emptyDescription="Add a processor or choose a mastering preset to finish your mix."
-          onToggle={(pluginId) => togglePlugin('master', pluginId)}
-          onRemove={(pluginId) => removePlugin('master', pluginId)}
-          onMove={(pluginId, direction) => movePlugin('master', pluginId, direction)}
-          onReorder={(fromIndex, toIndex) => reorderPlugin('master', fromIndex, toIndex)}
-          onParam={(pluginId, key, value) => updatePluginParam('master', pluginId, key, value)}
-        />
+        <PluginChainList plugins={project.masterPlugins} scopeKey="master" emptyTitle="No processors" emptyDescription="Add an effect or choose a style."
+          onToggle={id => togglePlugin('master', id)} onRemove={id => removePlugin('master', id)}
+          onMove={(id, direction) => movePlugin('master', id, direction)} onReorder={(from,to) => reorderPlugin('master',from,to)}
+          onParam={(id,param,value) => updatePluginParam('master',id,param,value)}/>
       </div>
     </div>
-  );
+  </section>;
 }

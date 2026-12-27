@@ -1,5 +1,6 @@
 node_modules
 dist
+NOVA-Studio.html
 .DS_Store
 *.local
 *.log

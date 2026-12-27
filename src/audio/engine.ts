@@ -5,6 +5,7 @@ import { buildEffectChain, type EffectChain } from './effects';
 import { createLoopBuffer } from './loops';
 import { scheduleTrack } from './render';
 import { scheduleSynthNote, triggerDrum } from './synth';
+import { OutputMonitor } from './outputMonitor';
 import { ensureWorklet } from './worklets';
 
 interface TrackNodes {
@@ -137,6 +138,20 @@ export class AudioEngine {
     this.buffers.clear();
   }
 
+  private monitor: OutputMonitor | null = null;
+  private before = false;
+  private mono = false;
+
+  setMonitor(before: boolean, mono: boolean) {
+    this.before = before;
+    this.mono = mono;
+    this.monitor?.set(before, mono);
+  }
+
+  outputLevels() {
+    return this.playing ? this.monitor?.levels() : undefined;
+  }
+
   private rebuildMaster(project: Project): void {
     const ctx = this.ensureContext();
     if (!this.masterInput) {
@@ -147,16 +162,17 @@ export class AudioEngine {
     }
     this.masterGain?.disconnect();
     this.masterAnalyser?.disconnect();
+    this.monitor?.dispose();
     this.masterInput.disconnect();
 
     const chain = buildEffectChain(ctx, project.masterPlugins);
     const gain = ctx.createGain();
     const analyser = ctx.createAnalyser();
     gain.gain.value = project.masterVolume;
-    analyser.fftSize = 512;
-    analyser.smoothingTimeConstant = 0.82;
+    analyser.fftSize = 4096;
+    analyser.smoothingTimeConstant = 0.77;
     this.masterInput.connect(chain.input);
-    chain.output.connect(gain).connect(analyser).connect(ctx.destination);
+    this.monitor = new OutputMonitor(ctx, this.masterInput, chain.output, gain, analyser, this.before, this.mono);
     this.masterChain = chain;
     this.masterGain = gain;
     this.masterAnalyser = analyser;
@@ -285,6 +301,8 @@ export class AudioEngine {
     this.masterGain?.disconnect();
     this.masterAnalyser?.disconnect();
     this.masterInput?.disconnect();
+    this.monitor?.dispose();
+    this.monitor = null;
     this.masterChain = null;
     this.masterGain = null;
     this.masterAnalyser = null;

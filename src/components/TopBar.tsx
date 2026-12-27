@@ -17,6 +17,7 @@ import {
   Timer,
   Undo2,
 } from 'lucide-react';
+import { getProjectDuration } from '../projectUtils';
 import { useStudio } from '../store/useStudio';
 
 function formatBarBeat(seconds: number, bpm: number): string {
@@ -61,6 +62,7 @@ export function TopBar() {
   const sidebarOpen = useStudio((state) => state.sidebarOpen);
   const toggleSidebar = useStudio((state) => state.toggleSidebar);
   const [nameDraft, setNameDraft] = useState(project.name);
+  const [scrub, setScrub] = useState<number | null>(null);
   const cancelName = useRef(false);
 
   useEffect(() => {
@@ -147,6 +149,13 @@ export function TopBar() {
       </div>
 
       <div className="topbar-center">
+        <input className="scrub" aria-label="Seek position" type="range" min={0} step={0.01}
+          max={getProjectDuration(project)} value={scrub ?? playhead} disabled={isRecording}
+          style={{ backgroundSize: `${100 * (scrub ?? playhead) / getProjectDuration(project)}% 3px` }}
+          onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); setScrub(playhead); }}
+          onChange={e => scrub === null ? setPlayhead(Number(e.target.value)) : setScrub(Number(e.target.value))}
+          onPointerUp={e => { setPlayhead(Number(e.currentTarget.value)); setScrub(null); }}
+          onPointerCancel={() => setScrub(null)} />
         <div className="transport-cluster">
           <button
             className="icon-button subtle"
@@ -212,7 +221,7 @@ export function TopBar() {
             aria-label="Playhead position, click to reset to start"
           >
             <span className="lcd-bars">{formatBarBeat(playhead, project.bpm)}</span>
-            <span className="lcd-time">{formatTimecode(playhead)}</span>
+            <span className="lcd-time">{formatTimecode(scrub ?? playhead)}</span>
           </button>
         </div>
       </div>
@@ -229,6 +238,7 @@ export function TopBar() {
         <button
           className="ghost-button projects-button"
           onClick={() => setModal('projects')}
+          aria-label="Projects"
           title="Open project browser"
         >
           <FolderOpen size={15} />
@@ -237,6 +247,7 @@ export function TopBar() {
         <button
           className={`ghost-button save-button ${dirty ? 'is-dirty' : ''}`}
           onClick={() => void saveCurrentProject()}
+          aria-label="Save project"
           title="Save project (Ctrl+S)"
         >
           <Save size={15} />
@@ -246,6 +257,7 @@ export function TopBar() {
           className="primary-button export-button"
           onClick={() => setModal('export')}
           disabled={exporting}
+          aria-label="Export mixdown"
           title="Export mixdown"
         >
           <Download size={15} />
