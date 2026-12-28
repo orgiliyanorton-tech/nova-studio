@@ -688,7 +688,7 @@ select:focus-visible,
   display: none;
 }
 
-@media (min-width: 901px) {
+@media (min-width: 961px) {
   .chip-row {
     flex-wrap: wrap;
     overflow: visible;
@@ -1837,9 +1837,9 @@ select:focus-visible,
 .clip-edit-toolbar button:disabled { opacity: .4; cursor: not-allowed; }
 .clip-trim-start { right: auto; left: 0; background: linear-gradient(to left, transparent, rgba(255,255,255,.3)); }
 .edit-range { position: absolute; top: 0; bottom: 0; z-index: 4; pointer-events: none; background: rgba(255,255,255,.17); border-inline: 1px solid rgba(255,255,255,.7); }
-@media (max-width: 900px) { .dock-resizer { display: none; } }
+@media (max-width: 960px) { .dock-resizer { display: none; } }
 
-@media (min-width: 901px) { .bottom-dock { height: var(--dock-height, 336px); max-height: calc(100% - 160px); } }
+@media (min-width: 961px) { .bottom-dock { height: var(--dock-height, 336px); max-height: calc(100% - 160px); } }
 
 .dock-content {
   flex: 1;
@@ -3491,7 +3491,7 @@ select:focus-visible,
 
 /* ---------- Compact app mode: tablet portrait & phones (drawer + stacked top bar) ---------- */
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .topbar {
     height: auto;
     flex-wrap: wrap;
@@ -3975,7 +3975,7 @@ select:focus-visible,
 }
 
 /* Landscape phones: collapse the top bar back to one scrollable row */
-@media (max-width: 900px) and (max-height: 500px) {
+@media (max-width: 960px) and (max-height: 500px) {
   .topbar {
     flex-wrap: nowrap;
     gap: 6px;
@@ -4205,7 +4205,7 @@ select:focus-visible,
   color: #fbcfe8;
 }
 
-@media (min-width: 901px) and (max-width: 1320px) {
+@media (min-width: 961px) and (max-width: 1320px) {
   .topbar-center {
     justify-content: flex-start;
     overflow: hidden;
@@ -4227,7 +4227,7 @@ select:focus-visible,
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .panel-heading {
     flex-wrap: wrap;
   }
@@ -4264,14 +4264,14 @@ select:focus-visible,
   }
 }
 
-@media (min-width: 901px) {
+@media (min-width: 961px) {
   .bottom-dock { height: var(--dock-height, 336px); max-height: calc(100% - 160px); }
 }
 
 .library-heading, .search-box, .chip-row, .loop-list, .instrument-list, .file-list, .saved-list { flex-shrink: 0; }
 .chip-row { min-height: 30px; align-items: center; }
 .library-toggle { display: inline-flex; }
-@media (min-width: 901px) {
+@media (min-width: 961px) {
   .app-shell:not(.is-sidebar-open) .left-sidebar { display: none; }
 }
 .clip-fade-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
@@ -4372,7 +4372,7 @@ select:focus-visible,
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .clip-edit-toolbar {
     gap: 8px;
     padding: 8px 10px;
@@ -4642,7 +4642,7 @@ svg.lucide {
   background: linear-gradient(90deg, rgba(139, 92, 246, 0.12), rgba(21, 25, 39, 0.96) 36%);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .topbar {
     gap: 6px;
     padding: 6px 10px;
@@ -4775,7 +4775,7 @@ svg.lucide {
   white-space: nowrap;
 }
 
-@media (min-width: 901px) {
+@media (min-width: 961px) {
   .topbar {
     height: 58px;
     display: grid;
@@ -4851,7 +4851,7 @@ svg.lucide {
   }
 }
 
-@media (min-width: 901px) and (max-width: 1180px) {
+@media (min-width: 961px) and (max-width: 1180px) {
   .topbar-divider {
     display: none;
   }
@@ -4869,7 +4869,7 @@ svg.lucide {
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .topbar-divider {
     display: none;
   }
@@ -5467,7 +5467,7 @@ svg.lucide {
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .track-volume-slider {
     height: 6px;
   }

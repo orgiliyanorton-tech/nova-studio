@@ -147,7 +147,7 @@ export default function App() {
         if (state.bottomTab === 'piano' && state.selectedNoteId && state.selectedClipId) {
           event.preventDefault();
           state.removeNote(state.selectedClipId, state.selectedNoteId);
-        } else if (state.selectedClipId && (state.bottomTab === 'tracks' || window.matchMedia('(min-width: 901px)').matches)) {
+        } else if (state.selectedClipId && (state.bottomTab === 'tracks' || window.matchMedia('(min-width: 961px)').matches)) {
           event.preventDefault();
           state.deleteClip(state.selectedClipId);
         }

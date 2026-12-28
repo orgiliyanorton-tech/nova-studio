@@ -49,6 +49,9 @@ export type BottomTab = 'tracks' | 'mixer' | 'piano' | 'fx' | 'master' | 'automa
 export type LeftTab = 'loops' | 'instruments' | 'files' | 'projects';
 export type ModalType = 'export' | 'projects' | 'shortcuts' | null;
 
+const defaultBottomTab = (): BottomTab =>
+  typeof window !== 'undefined' && window.matchMedia('(max-width: 960px)').matches ? 'tracks' : 'mixer';
+
 interface StudioState {
   project: Project;
   selectedTrackId: string | null;
@@ -558,9 +561,9 @@ export const useStudio = create<StudioState>((set, get) => ({
   recordingTrackId: null,
   recordingStartPosition: null,
   zoom: 84,
-  bottomTab: 'mixer',
+  bottomTab: defaultBottomTab(),
   leftTab: 'loops',
-  sidebarOpen: typeof window !== 'undefined' && window.matchMedia('(min-width: 901px)').matches,
+  sidebarOpen: typeof window !== 'undefined' && window.matchMedia('(min-width: 961px)').matches,
   libraryPack: 'All',
   librarySearch: '',
   previewLoopId: null,
@@ -674,7 +677,7 @@ export const useStudio = create<StudioState>((set, get) => ({
       history: [],
       future: [],
       dirty: true,
-      bottomTab: 'mixer',
+      bottomTab: defaultBottomTab(),
       modal: null,
       previewLoopId: null,
     });
@@ -699,7 +702,7 @@ export const useStudio = create<StudioState>((set, get) => ({
       history: [],
       future: [],
       dirty: false,
-      bottomTab: 'mixer',
+      bottomTab: defaultBottomTab(),
       modal: null,
       previewLoopId: null,
     });
@@ -757,7 +760,7 @@ export const useStudio = create<StudioState>((set, get) => ({
         future: [],
         dirty: false,
         modal: null,
-        bottomTab: 'mixer',
+        bottomTab: defaultBottomTab(),
       });
       engine.syncGraph(project);
       get().showToast(`Loaded “${project.name}”`);
@@ -798,7 +801,7 @@ export const useStudio = create<StudioState>((set, get) => ({
         future: [],
         dirty: true,
         modal: null,
-        bottomTab: 'mixer',
+        bottomTab: defaultBottomTab(),
       });
       engine.syncGraph(project);
       get().showToast('Project file imported');
@@ -1076,7 +1079,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     commitProject(get, set, (project) => ({ ...project, tracks: [...project.tracks, track] }), {
       sync: 'graph',
     });
-    set({ selectedTrackId: track.id, selectedClipId: null, bottomTab: window.matchMedia('(max-width: 900px)').matches ? 'tracks' : 'mixer' });
+    set({ selectedTrackId: track.id, selectedClipId: null, bottomTab: window.matchMedia('(max-width: 960px)').matches ? 'tracks' : 'mixer' });
     return track.id;
   },
 
@@ -1428,7 +1431,7 @@ export const useStudio = create<StudioState>((set, get) => ({
       selectedTrackId: found.track.id,
       selectedNoteId: null,
     };
-    if (found.clip.kind === 'midi' && !window.matchMedia('(max-width: 900px)').matches) {
+    if (found.clip.kind === 'midi' && !window.matchMedia('(max-width: 960px)').matches) {
       nextState.bottomTab = found.track.type === 'drum' ? 'beat' : 'piano';
     }
     set(nextState);

@@ -59,7 +59,7 @@ export function BottomDock() {
   const selectedClip = selectedTrack?.clips.find((clip) => clip.id === selectedClipId);
 
   useEffect(() => {
-    const media = window.matchMedia('(min-width: 901px)');
+    const media = window.matchMedia('(min-width: 961px)');
     const onChange = () => {
       setFullscreen(false);
       if (media.matches && useStudio.getState().bottomTab === 'tracks') setBottomTab('mixer');
