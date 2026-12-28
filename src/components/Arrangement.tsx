@@ -7,6 +7,7 @@ import {
   Minus,
   Piano,
   Plus,
+  Scissors,
   SlidersHorizontal,
   Trash2,
   ZoomIn,
@@ -426,7 +427,7 @@ export function Arrangement() {
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [rangeEnd, setRangeEnd] = useState<number | null>(null);
   const [fadePreview, setFadePreview] = useState<{ clipId: string; fadeIn: number; fadeOut: number } | null>(null);
-  const [trackMenu, setTrackMenu] = useState<{ trackId: string; clipId?: string; x: number; y: number } | null>(null);
+  const [trackMenu, setTrackMenu] = useState<{ trackId: string; clipId?: string; time?: number; x: number; y: number } | null>(null);
   const [bpmDraft, setBpmDraft] = useState(String(project.bpm));
   const selectedAudio = selectedClipId ? findClipInProject(project, selectedClipId)?.clip : null;
   const audioClip = selectedAudio?.kind === 'audio' ? selectedAudio : null;
@@ -456,9 +457,23 @@ export function Arrangement() {
     return () => window.removeEventListener('keydown', close);
   }, [trackMenu]);
 
-  const openTrackMenu = (trackId: string, x: number, y: number, clipId?: string) => {
+  const openTrackMenu = (trackId: string, x: number, y: number, clipId?: string, time?: number) => {
     selectTrack(trackId);
-    setTrackMenu({ trackId, clipId, x: Math.max(8, Math.min(x, window.innerWidth - 230)), y: Math.max(8, Math.min(y, window.innerHeight - 160)) });
+    setTrackMenu({
+      trackId,
+      clipId,
+      time,
+      x: Math.max(8, Math.min(x, window.innerWidth - 230)),
+      y: Math.max(8, Math.min(y, window.innerHeight - 240)),
+    });
+  };
+
+  const timeAtClientX = (node: Element | null, clientX: number): number | undefined => {
+    const rect = node?.closest('.track-lane')?.getBoundingClientRect();
+    if (!rect) {
+      return undefined;
+    }
+    return Math.max(0, (clientX - rect.left) / zoom);
   };
 
   const startFade = (event: ReactPointerEvent<HTMLButtonElement>, clip: AudioClip, edge: 'in' | 'out') => {
@@ -517,45 +532,57 @@ export function Arrangement() {
   }, [isPlaying, playhead, zoom]);
 
   useEffect(() => {
-    const scroll = scrollRef.current;
-    if (!scroll) {
-      return;
-    }
-    const headerWidth = () =>
-      scroll.querySelector<HTMLElement>('.ruler-corner')?.getBoundingClientRect().width ?? TRACK_HEADER_WIDTH;
-    const anchor = (clientX: number) => {
-      const bounds = scroll.getBoundingClientRect();
-      const laneX = clientX - bounds.left + scroll.scrollLeft - headerWidth();
-      return { time: Math.max(0, laneX) / useStudio.getState().zoom, offset: clientX - bounds.left };
-    };
-    const applyZoom = (nextZoom: number, clientX: number) => {
+    // Page zoom stays off everywhere; the timeline is the only surface that zooms.
+    const zoomTimeline = (nextZoom: number, clientX: number, timeline: HTMLElement) => {
       const state = useStudio.getState();
       const clamped = clamp(nextZoom, 36, 220);
       if (Math.abs(clamped - state.zoom) < 0.01) {
         return;
       }
-      const { time, offset } = anchor(clientX);
+      const bounds = timeline.getBoundingClientRect();
+      const headerWidth =
+        timeline.querySelector<HTMLElement>('.ruler-corner')?.getBoundingClientRect().width ??
+        TRACK_HEADER_WIDTH;
+      const pointerOffset = clientX - bounds.left;
+      const anchorTime = Math.max(0, pointerOffset + timeline.scrollLeft - headerWidth) / state.zoom;
       state.setZoom(clamped);
+      const keepAnchor = () => {
+        timeline.scrollLeft = Math.max(0, anchorTime * clamped + headerWidth - pointerOffset);
+      };
       requestAnimationFrame(() => {
-        scroll.scrollLeft = Math.max(0, time * clamped + headerWidth() - offset);
+        keepAnchor();
+        requestAnimationFrame(keepAnchor);
       });
     };
 
+    const timelineAt = (target: EventTarget | null): HTMLElement | null => {
+      const node = target instanceof Element ? target.closest('.arrangement-scroll') : null;
+      return node instanceof HTMLElement ? node : null;
+    };
+
     let pinch: { distance: number; zoom: number } | null = null;
-    const distance = (touches: TouchList) =>
+    const spread = (touches: TouchList) =>
       Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
     const onTouchStart = (event: TouchEvent) => {
-      if (event.touches.length === 2) {
-        pinch = { distance: distance(event.touches), zoom: useStudio.getState().zoom };
-      }
+      pinch =
+        event.touches.length === 2
+          ? { distance: spread(event.touches), zoom: useStudio.getState().zoom }
+          : null;
     };
     const onTouchMove = (event: TouchEvent) => {
-      if (!pinch || event.touches.length !== 2 || pinch.distance < 12) {
+      if (event.touches.length < 2) {
         return;
       }
       event.preventDefault();
+      if (!pinch || pinch.distance < 12) {
+        return;
+      }
+      const timeline = timelineAt(event.target);
+      if (!timeline) {
+        return;
+      }
       const center = (event.touches[0].clientX + event.touches[1].clientX) / 2;
-      applyZoom(pinch.zoom * (distance(event.touches) / pinch.distance), center);
+      zoomTimeline(pinch.zoom * (spread(event.touches) / pinch.distance), center, timeline);
     };
     const onTouchEnd = (event: TouchEvent) => {
       if (event.touches.length < 2) {
@@ -566,21 +593,33 @@ export function Arrangement() {
       if (!event.ctrlKey && !event.metaKey) {
         return;
       }
+      // Swallow the browser's own zoom, then zoom the timeline when the pointer is over it.
       event.preventDefault();
-      applyZoom(useStudio.getState().zoom * Math.exp(-event.deltaY * 0.0018), event.clientX);
+      const timeline = timelineAt(event.target);
+      if (!timeline) {
+        return;
+      }
+      zoomTimeline(useStudio.getState().zoom * Math.exp(-event.deltaY * 0.0018), event.clientX, timeline);
     };
+    const blockPageZoom = (event: Event) => event.preventDefault();
 
-    scroll.addEventListener('touchstart', onTouchStart, { passive: true });
-    scroll.addEventListener('touchmove', onTouchMove, { passive: false });
-    scroll.addEventListener('touchend', onTouchEnd);
-    scroll.addEventListener('touchcancel', onTouchEnd);
-    scroll.addEventListener('wheel', onWheel, { passive: false });
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    document.addEventListener('touchend', onTouchEnd);
+    document.addEventListener('touchcancel', onTouchEnd);
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('gesturestart', blockPageZoom);
+    window.addEventListener('gesturechange', blockPageZoom);
+    window.addEventListener('gestureend', blockPageZoom);
     return () => {
-      scroll.removeEventListener('touchstart', onTouchStart);
-      scroll.removeEventListener('touchmove', onTouchMove);
-      scroll.removeEventListener('touchend', onTouchEnd);
-      scroll.removeEventListener('touchcancel', onTouchEnd);
-      scroll.removeEventListener('wheel', onWheel);
+      document.removeEventListener('touchstart', onTouchStart);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onTouchEnd);
+      document.removeEventListener('touchcancel', onTouchEnd);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('gesturestart', blockPageZoom);
+      window.removeEventListener('gesturechange', blockPageZoom);
+      window.removeEventListener('gestureend', blockPageZoom);
     };
   }, []);
 
@@ -703,7 +742,11 @@ export function Arrangement() {
     event.stopPropagation();
     if (event.button !== 0) return;
     selectClip(clip.id);
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture can fail on synthetic or already-released pointers.
+    }
     dragRef.current = {
       clipId: clip.id,
       startX: event.clientX,
@@ -719,11 +762,12 @@ export function Arrangement() {
       closeLongPress();
       longPressTriggered.current = false;
       const { clientX, clientY } = event;
+      const pressedTime = timeAtClientX(event.currentTarget, clientX);
       longPressRef.current = window.setTimeout(() => {
         longPressTriggered.current = true;
         dragRef.current = null;
         setDragPreview(null);
-        openTrackMenu(track.id, clientX, clientY, clip.id);
+        openTrackMenu(track.id, clientX, clientY, clip.id, pressedTime);
         longPressRef.current = null;
       }, 600);
     }
@@ -1079,7 +1123,7 @@ export function Arrangement() {
         </div>
       )}
 
-      <div className="arrangement-scroll" ref={scrollRef}>
+      <div className="arrangement-scroll" ref={scrollRef} onContextMenu={(event) => event.preventDefault()}>
         <div className="timeline-content" style={{ width: `calc(var(--track-header-w) + ${timelineWidth}px)` }}>
           <div className="ruler-row">
             <div className="ruler-corner" style={{ width: 'var(--track-header-w)' }}>
@@ -1152,7 +1196,7 @@ export function Arrangement() {
                   style={{ width: 'var(--track-header-w)', '--track-color': track.color } as CSSProperties}
                   onPointerDown={(event) => {
                     selectTrack(track.id);
-                    if (track.type !== 'audio' || event.pointerType !== 'touch' || (event.target as HTMLElement).closest('button, input')) return;
+                    if (event.pointerType !== 'touch' || (event.target as HTMLElement).closest('button, input')) return;
                     closeLongPress();
                     const { clientX, clientY } = event;
                     longPressPoint.current = { x: clientX, y: clientY };
@@ -1161,7 +1205,7 @@ export function Arrangement() {
                   onPointerMove={(event) => { const point = longPressPoint.current; if (point && Math.hypot(event.clientX - point.x, event.clientY - point.y) > 10) closeLongPress(); }}
                   onPointerUp={closeLongPress}
                   onPointerCancel={closeLongPress}
-                  onContextMenu={(event) => { if (track.type !== 'audio') return; event.preventDefault(); closeLongPress(); openTrackMenu(track.id, event.clientX, event.clientY); }}
+                  onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); closeLongPress(); openTrackMenu(track.id, event.clientX, event.clientY); }}
                 >
                   <div className="track-color-strip" />
                   <div className="track-header-main">
@@ -1310,7 +1354,7 @@ export function Arrangement() {
                         onPointerDown={handleClipPointerDown}
                         onPointerMove={handleClipPointerMove}
                         onPointerUp={handleClipPointerUp}
-                        onContextMenu={(event, item, owner) => { event.preventDefault(); event.stopPropagation(); closeLongPress(); selectClip(item.id); openTrackMenu(owner.id, event.clientX, event.clientY, item.id); }}
+                        onContextMenu={(event, item, owner) => { event.preventDefault(); event.stopPropagation(); closeLongPress(); selectClip(item.id); openTrackMenu(owner.id, event.clientX, event.clientY, item.id, timeAtClientX(event.currentTarget, event.clientX)); }}
                         onResizePointerDown={(event, item) => startResize(event, item, false)}
                         onTrimPointerDown={(event, item) => startResize(event, item, true)}
                         onResizePointerMove={handleResizePointerMove}
@@ -1335,7 +1379,7 @@ export function Arrangement() {
                       onPointerDown={handleClipPointerDown}
                       onPointerMove={handleClipPointerMove}
                       onPointerUp={handleClipPointerUp}
-                      onContextMenu={(event, item, owner) => { event.preventDefault(); event.stopPropagation(); closeLongPress(); selectClip(item.id); openTrackMenu(owner.id, event.clientX, event.clientY, item.id); }}
+                      onContextMenu={(event, item, owner) => { event.preventDefault(); event.stopPropagation(); closeLongPress(); selectClip(item.id); openTrackMenu(owner.id, event.clientX, event.clientY, item.id, timeAtClientX(event.currentTarget, event.clientX)); }}
                       onResizePointerDown={(event, item) => startResize(event, item, false)}
                       onTrimPointerDown={(event, item) => startResize(event, item, true)}
                       onResizePointerMove={handleResizePointerMove}
@@ -1415,22 +1459,84 @@ export function Arrangement() {
       </div>
       {trackMenu && (() => {
         const menuTrack = project.tracks.find((item) => item.id === trackMenu.trackId);
+        const menuClip = trackMenu.clipId ? findClipInProject(project, trackMenu.clipId)?.clip ?? null : null;
+        const pressTime = trackMenu.time ?? null;
+        const pressInside = Boolean(
+          menuClip && pressTime !== null && pressTime > menuClip.start + 0.02 && pressTime < menuClip.start + menuClip.duration - 0.02,
+        );
+        const playheadInside = Boolean(
+          menuClip && playhead > menuClip.start + 0.02 && playhead < menuClip.start + menuClip.duration - 0.02,
+        );
         return (
           <>
             <div className="track-menu-backdrop" onClick={() => setTrackMenu(null)} />
-            <div className="track-context-menu" style={{ left: trackMenu.x, top: trackMenu.y }} role="menu" aria-label={trackMenu.clipId ? 'Clip actions' : 'Track actions'}>
-              <strong>{trackMenu.clipId ? 'Clip' : 'Audio track'}</strong>
+            <div
+              className="track-context-menu"
+              style={{ left: trackMenu.x, top: trackMenu.y, maxHeight: Math.max(140, window.innerHeight - trackMenu.y - 10) }}
+              role="menu"
+              aria-label={trackMenu.clipId ? 'Clip actions' : 'Track actions'}
+            >
+              <strong>{menuClip ? menuClip.name : menuTrack?.name ?? 'Track'}</strong>
               {trackMenu.clipId && (
-                <button
-                  role="menuitem"
-                  onClick={() => {
-                    const clipId = trackMenu.clipId!;
-                    setTrackMenu(null);
-                    deleteClip(clipId);
-                  }}
-                >
-                  Delete clip
-                </button>
+                <>
+                  {menuClip?.kind === 'audio' ? (
+                    <>
+                      <button
+                        role="menuitem"
+                        disabled={!pressInside}
+                        title="Split the clip where you pressed"
+                        onClick={() => {
+                          const clipId = trackMenu.clipId;
+                          if (!clipId || pressTime === null) return;
+                          setTrackMenu(null);
+                          setPlayhead(pressTime);
+                          splitAudioClip(clipId, pressTime);
+                        }}
+                      >
+                        <Scissors size={13} /> Split here
+                      </button>
+                      <button
+                        role="menuitem"
+                        disabled={!playheadInside}
+                        title="Split the clip at the playhead"
+                        onClick={() => {
+                          const clipId = trackMenu.clipId;
+                          if (!clipId) return;
+                          setTrackMenu(null);
+                          splitAudioClip(clipId, playhead);
+                        }}
+                      >
+                        <Scissors size={13} /> Split at playhead
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      role="menuitem"
+                      onClick={() => {
+                        setTrackMenu(null);
+                        setBottomTab(menuTrack?.type === 'drum' ? 'beat' : 'piano');
+                      }}
+                    >
+                      <Piano size={13} /> Edit notes
+                    </button>
+                  )}
+                  <button
+                    role="menuitem"
+                    className="danger"
+                    onClick={() => {
+                      const clipId = trackMenu.clipId;
+                      setTrackMenu(null);
+                      if (clipId) deleteClip(clipId);
+                    }}
+                  >
+                    <Trash2 size={13} /> Delete clip
+                  </button>
+                  <small>
+                    {menuClip?.kind === 'audio'
+                      ? 'Long-press or right-click a clip for quick edits'
+                      : 'MIDI clip'}
+                  </small>
+                </>
               )}
               {menuTrack?.type === 'audio' && (
                 <>
