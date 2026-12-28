@@ -425,7 +425,7 @@ export function Arrangement() {
   const longPressPoint = useRef<{ x: number; y: number } | null>(null);
   const longPressTriggered = useRef(false);
   const loopDragRef = useRef<'start' | 'end' | null>(null);
-  const [dragPreview, setDragPreview] = useState<{ clipId: string; targetTrackId: string; start: number } | null>(null);
+  const [dragPreview, setDragPreview] = useState<{ clipId: string; targetTrackId: string; start: number; snapEdge?: number } | null>(null);
   const [resizePreview, setResizePreview] = useState<{ clipId: string; duration: number; left: boolean } | null>(null);
   const [rangeStart, setRangeStart] = useState<number | null>(null);
   const [rangeEnd, setRangeEnd] = useState<number | null>(null);
@@ -842,23 +842,24 @@ export function Arrangement() {
       }
     }
     let newStart = snapTime(rawStart, project.snap, project.bpm);
-    const destination = project.tracks.find((track) => track.id === targetTrackId);
-    if (original && destination) {
+    let snapEdge: number | undefined;
+    if (original) {
       let closestDistance = 10 / zoom;
-      const edges = [0, ...destination.clips.filter((clip) => clip.id !== original.id).flatMap((clip) => [clip.start, clip.start + clip.duration])];
+      const edges = [0, ...project.tracks.flatMap((track) => track.clips.filter((clip) => clip.id !== original.id).flatMap((clip) => [clip.start, clip.start + clip.duration]))];
       for (const edge of edges) {
         for (const candidate of [edge, edge - original.duration]) {
           const distance = Math.abs(candidate - rawStart);
           if (candidate >= 0 && distance <= closestDistance) {
             closestDistance = distance;
             newStart = candidate;
+            snapEdge = edge;
           }
         }
       }
     }
     drag.targetTrackId = targetTrackId;
     drag.newStart = newStart;
-    setDragPreview({ clipId: drag.clipId, targetTrackId, start: newStart });
+    setDragPreview({ clipId: drag.clipId, targetTrackId, start: newStart, snapEdge });
   };
 
   const handleClipPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1492,6 +1493,9 @@ export function Arrangement() {
             </div>
           )}
 
+          {dragPreview?.snapEdge !== undefined && (
+            <div className="clip-snap-guide" aria-hidden="true" style={{ left: `calc(var(--track-header-w) + ${dragPreview.snapEdge * zoom}px)` }} />
+          )}
           <div className="playhead" style={{ left: `calc(var(--track-header-w) + ${playhead * zoom}px)` }}>
             <div className="playhead-cap" />
           </div>

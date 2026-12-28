@@ -259,6 +259,7 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior-y: contain; }
 
 .timeline-clip,.track-lane,.track-header,.track-volume,.clip-fade-handle{-webkit-user-drag:none}
 .arrangement-scroll{-webkit-overflow-scrolling:touch}
+.clip-snap-guide{position:absolute;top:0;bottom:0;width:2px;z-index:13;pointer-events:none;background:#60edca;box-shadow:0 0 8px rgba(96,237,202,.8)}
 
 /* Track/clip context menu: icon rows, clear disabled state, easy targets. */
 .track-context-menu{--menu-top:clamp(8px,var(--menu-y),calc(100dvh - 240px));left:clamp(8px,var(--menu-x),calc(100vw - 246px));top:var(--menu-top);gap:4px;width:min(238px,calc(100vw - 16px));max-height:min(430px,calc(100dvh - var(--menu-top) - 8px));overflow:auto;overscroll-behavior:contain}
