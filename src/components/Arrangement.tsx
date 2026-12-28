@@ -516,6 +516,74 @@ export function Arrangement() {
     }
   }, [isPlaying, playhead, zoom]);
 
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll) {
+      return;
+    }
+    const headerWidth = () =>
+      scroll.querySelector<HTMLElement>('.ruler-corner')?.getBoundingClientRect().width ?? TRACK_HEADER_WIDTH;
+    const anchor = (clientX: number) => {
+      const bounds = scroll.getBoundingClientRect();
+      const laneX = clientX - bounds.left + scroll.scrollLeft - headerWidth();
+      return { time: Math.max(0, laneX) / useStudio.getState().zoom, offset: clientX - bounds.left };
+    };
+    const applyZoom = (nextZoom: number, clientX: number) => {
+      const state = useStudio.getState();
+      const clamped = clamp(nextZoom, 36, 220);
+      if (Math.abs(clamped - state.zoom) < 0.01) {
+        return;
+      }
+      const { time, offset } = anchor(clientX);
+      state.setZoom(clamped);
+      requestAnimationFrame(() => {
+        scroll.scrollLeft = Math.max(0, time * clamped + headerWidth() - offset);
+      });
+    };
+
+    let pinch: { distance: number; zoom: number } | null = null;
+    const distance = (touches: TouchList) =>
+      Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length === 2) {
+        pinch = { distance: distance(event.touches), zoom: useStudio.getState().zoom };
+      }
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (!pinch || event.touches.length !== 2 || pinch.distance < 12) {
+        return;
+      }
+      event.preventDefault();
+      const center = (event.touches[0].clientX + event.touches[1].clientX) / 2;
+      applyZoom(pinch.zoom * (distance(event.touches) / pinch.distance), center);
+    };
+    const onTouchEnd = (event: TouchEvent) => {
+      if (event.touches.length < 2) {
+        pinch = null;
+      }
+    };
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) {
+        return;
+      }
+      event.preventDefault();
+      applyZoom(useStudio.getState().zoom * Math.exp(-event.deltaY * 0.0018), event.clientX);
+    };
+
+    scroll.addEventListener('touchstart', onTouchStart, { passive: true });
+    scroll.addEventListener('touchmove', onTouchMove, { passive: false });
+    scroll.addEventListener('touchend', onTouchEnd);
+    scroll.addEventListener('touchcancel', onTouchEnd);
+    scroll.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      scroll.removeEventListener('touchstart', onTouchStart);
+      scroll.removeEventListener('touchmove', onTouchMove);
+      scroll.removeEventListener('touchend', onTouchEnd);
+      scroll.removeEventListener('touchcancel', onTouchEnd);
+      scroll.removeEventListener('wheel', onWheel);
+    };
+  }, []);
+
   const timeFromRulerPointer = (clientX: number): number => {
     const rect = rulerRef.current?.getBoundingClientRect();
     if (!rect) {
@@ -1125,7 +1193,7 @@ export function Arrangement() {
                       </span>
                     </div>
                     <div className="track-controls">
-                      {track.type === 'audio' && <button className="track-tool" aria-label={`Actions for ${track.name}`} title="Track actions" onClick={(event) => { event.stopPropagation(); const rect = event.currentTarget.getBoundingClientRect(); openTrackMenu(track.id, rect.left, rect.bottom); }}><Ellipsis size={15} /></button>}
+                      <button className="track-tool actions-tool" aria-label={`Actions for ${track.name}`} title="Track actions" onClick={(event) => { event.stopPropagation(); const rect = event.currentTarget.getBoundingClientRect(); openTrackMenu(track.id, rect.left, rect.bottom); }}><Ellipsis size={15} /></button>
                       <button
                         className={`track-toggle ${track.mute ? 'is-mute' : ''}`}
                         onClick={(event) => {
@@ -1159,7 +1227,7 @@ export function Arrangement() {
                         </button>
                       )}
                       <button
-                        className="track-tool"
+                        className="track-tool fx-tool"
                         onClick={(event) => {
                           event.stopPropagation();
                           selectTrack(track.id);
@@ -1171,7 +1239,7 @@ export function Arrangement() {
                         <span>{track.plugins.length}</span>
                       </button>
                       <button
-                        className="track-tool"
+                        className="track-tool automation-tool"
                         onClick={(event) => {
                           event.stopPropagation();
                           selectTrack(track.id);
@@ -1182,7 +1250,7 @@ export function Arrangement() {
                         <Activity size={13} />
                       </button>
                       <button
-                        className="track-tool danger"
+                        className="track-tool danger delete-tool"
                         onClick={(event) => {
                           event.stopPropagation();
                           removeTrack(track.id);
@@ -1368,6 +1436,13 @@ export function Arrangement() {
                 <>
                   <button role="menuitem" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); void reduceTrackNoise(id); }}>Reduce background noise</button>
                   <small>Gentle noise gate · reversible with Undo</small>
+                </>
+              )}
+              {menuTrack && (
+                <>
+                  <button role="menuitem" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); selectTrack(id); setBottomTab('fx'); }}>Open effects rack</button>
+                  <button role="menuitem" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); selectTrack(id); setBottomTab('automation'); }}>Open automation</button>
+                  <button role="menuitem" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); removeTrack(id); }}>Delete track</button>
                 </>
               )}
             </div>
