@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
+import { compileFunction } from 'node:vm';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, '.test-build');
@@ -102,4 +103,36 @@ test('snapTime aligns to the musical grid and passes through when snap is off', 
   assert.equal(projectUtils.snapTime(2.3, 'bar', 120), 2);
   assert.equal(projectUtils.snapTime(2.3, 'off', 120), 2.3);
   assert.equal(projectUtils.snapTime(0.6, '1/4', 120), 0.5);
+});
+
+test('every BandLab-inspired effect is registered with parameters', () => {
+  const expected = [
+    'digiComp', 'fbkComp', 'gtrSqueeze', 'multiBandComp', 'shaper',
+    'dDelay', 'filterEcho', 'vocalVerb', 'shimmer', 'tapeSim',
+    'deltaDriver', 'valveScreamer', 'distortionPlus', 'buzzface', 'fuzzScreamer',
+    'houseOfMetal', 'mousepro', 'puffPie',
+    'phaser', 'vibeToo', 'flanger', 'tremolo', 'autoPan', 'ottawa', 'gater',
+    'harmonizer', 'voiceCleaner',
+  ];
+  for (const type of expected) {
+    const definition = pluginDefs.PLUGIN_DEFINITIONS[type];
+    assert.ok(definition, `${type} is not registered`);
+    assert.ok(definition.params.length > 0, `${type} has no parameters`);
+    assert.ok(definition.name.length > 0, `${type} has no display name`);
+  }
+});
+
+test('worklet source compiles and registers every processor', () => {
+  const source = readFileSync(path.join(root, 'src/audio/worklets.ts'), 'utf8');
+  const marker = 'const WORKLET_SOURCE = `';
+  const start = source.indexOf(marker) + marker.length;
+  const end = source.indexOf('`;', start);
+  assert.ok(start > marker.length - 1 && end > start, 'WORKLET_SOURCE template literal not found');
+  const code = source.slice(start, end);
+  // compileFunction parses the worklet module without executing it, so a
+  // syntax error in the injected processor string fails the suite.
+  compileFunction(code, [], { filename: 'nova-worklets.js' });
+  for (const name of ['nova-autotune', 'nova-gate', 'nova-deesser', 'nova-peak-limiter', 'nova-bitcrusher', 'nova-pitch-shift', 'nova-autowah']) {
+    assert.ok(code.includes(`registerProcessor('${name}'`), `${name} is not registered`);
+  }
 });

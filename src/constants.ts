@@ -191,6 +191,16 @@ export const MASTER_PRESETS: Record<
     plugins: ['eq', 'distortion', 'compressor', 'maximizer'],
     masterVolume: 0.9,
   },
+  'Tape Glow': {
+    description: 'Tape-style saturation, banded control and a clean ceiling for a warm, glued finish.',
+    plugins: ['eq', 'tapeSim', 'multiBandComp', 'maximizer'],
+    masterVolume: 0.92,
+  },
+  'Loud & Clean': {
+    description: 'Modern loud master with banded dynamics and a transparent limiter for streaming.',
+    plugins: ['eq', 'multiBandComp', 'compressor', 'maximizer'],
+    masterVolume: 0.97,
+  },
 };
 
 export interface VocalChainStep {
@@ -272,6 +282,41 @@ export const VOCAL_CHAINS: Record<string, { description: string; plugins: VocalC
       { type: 'autotune', params: { strength: 1, retune: 0, mix: 1 } },
       { type: 'studioReverb', params: { space: 0, decay: 1.8, preDelay: 0.012, width: 0.75, tone: 10000, mix: 0.18 } },
       { type: 'delay', params: { time: 0.3, feedback: 0.25, mix: 0.2, tone: 5000 } },
+    ],
+  },
+  'Harmony Stack': {
+    description: 'Clean lead with a stacked harmony voice and ethereal octave-up shimmer tails.',
+    plugins: [
+      { type: 'voiceCleaner', params: { reduce: 0.5, hpf: 100, compress: 2, air: 2.5, mix: 1 } },
+      { type: 'vocalEq', params: { hpf: 90, body: 1, mud: -2, presence: 3, air: 3 } },
+      { type: 'deesser', params: { freq: 6500, threshold: -26, ratio: 6 } },
+      { type: 'vocalComp', params: { threshold: -24, ratio: 3.5, attack: 0.012, release: 0.14, makeup: 3, mix: 0.95 } },
+      { type: 'autotune', params: { strength: 0.8, retune: 30, mix: 1 } },
+      { type: 'harmonizer', params: { interval: 4, tone: 9500, mix: 0.35 } },
+      { type: 'shimmer', params: { decay: 4.5, shimmer: 0.35, tone: 9000, mix: 0.22 } },
+    ],
+  },
+  'Broadcast Voice': {
+    description: 'Clean, upfront spoken-word chain with noise cleanup, tight control and a touch of room.',
+    plugins: [
+      { type: 'voiceCleaner', params: { reduce: 0.7, hpf: 120, compress: 3, air: 1.5, mix: 1 } },
+      { type: 'vocalEq', params: { hpf: 100, body: 1, mud: -3, presence: 3, air: 1 } },
+      { type: 'noiseGate', params: { threshold: -50, range: 26, attack: 0.004, release: 0.18 } },
+      { type: 'fbkComp', params: { threshold: -24, ratio: 3.5, attack: 0.02, release: 0.25, makeup: 3 } },
+      { type: 'deesser', params: { freq: 6000, threshold: -27, ratio: 6 } },
+      { type: 'vocalVerb', params: { decay: 1.1, preDelay: 0.01, tone: 8500, air: 3, mix: 0.12 } },
+    ],
+  },
+  'Ambient Pop': {
+    description: 'Dreamy, wide vocal with lush hall, octave shimmer and a long stereo echo.',
+    plugins: [
+      { type: 'voiceCleaner', params: { reduce: 0.45, hpf: 95, compress: 2, air: 3, mix: 1 } },
+      { type: 'vocalEq', params: { hpf: 85, body: 1.5, mud: -1.5, presence: 2.5, air: 4 } },
+      { type: 'vocalComp', params: { threshold: -23, ratio: 3, attack: 0.018, release: 0.2, makeup: 2.5, mix: 0.9 } },
+      { type: 'autotune', params: { strength: 0.7, retune: 35, mix: 1 } },
+      { type: 'vocalVerb', params: { decay: 3.6, preDelay: 0.03, tone: 8200, air: 4, mix: 0.28 } },
+      { type: 'shimmer', params: { decay: 4, shimmer: 0.3, tone: 9200, mix: 0.18 } },
+      { type: 'dDelay', params: { time: 0.46, feedback: 0.34, width: 0.6, tone: 4600, mix: 0.16 } },
     ],
   },
 };

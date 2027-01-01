@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, CircleDot, Disc3, Headphones, Mic2, Plus, Radio, Waves, Zap } from 'lucide-react';
+import { Activity, CircleDot, Disc3, Headphones, Layers, Mic2, Plus, Radio, Waves, Zap } from 'lucide-react';
 import { engine } from '../audio/engine';
 import { analyseMix } from '../audio/loudness';
 import { getExportContentEnd, renderProjectToBuffer } from '../audio/render';
@@ -10,9 +10,9 @@ import type { PluginInstance, PluginType, Project } from '../types';
 import { MasterFader, OutputMeter, Trim } from './MixControls';
 import { PluginChainList } from './PluginCard';
 
-const icons = [Waves, Radio, Zap, Disc3, Mic2, Headphones];
+const icons = [Waves, Radio, Zap, Disc3, Mic2, Headphones, Disc3, Layers];
 const signature = (plugins: PluginInstance[]) => JSON.stringify(plugins.map(({type, enabled, params}) => [type, enabled, params]));
-const presets = Object.keys(MASTER_PRESETS).map((name, i) => ({ name, Icon: icons[i], key: signature(buildMasterPreset(name).plugins) }));
+const presets = Object.keys(MASTER_PRESETS).map((name, i) => ({ name, Icon: icons[i % icons.length], key: signature(buildMasterPreset(name).plugins) }));
 
 function LoudnessCheck({project}: {project: Project}) {
   const [busy, setBusy] = useState(false);

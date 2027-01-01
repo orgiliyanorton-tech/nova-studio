@@ -449,6 +449,28 @@ export function buildMasterPreset(presetName: string): { plugins: PluginInstance
       ],
     };
   }
+  if (presetName === 'Tape Glow') {
+    return {
+      masterVolume: preset.masterVolume,
+      plugins: [
+        make('eq', { low: 1.5, mid: -1, high: 1, midFreq: 1600 }),
+        make('tapeSim', { drive: 3.5, tone: 12000, wow: 0.35, flutter: 0.25, mix: 0.55 }),
+        make('multiBandComp', { lowThreshold: -22, midThreshold: -20, highThreshold: -24, ratio: 2.5, attack: 0.012, release: 0.24 }),
+        make('maximizer', { threshold: -12, ceiling: -0.8, release: 0.12, makeup: 3.5 }),
+      ],
+    };
+  }
+  if (presetName === 'Loud & Clean') {
+    return {
+      masterVolume: preset.masterVolume,
+      plugins: [
+        make('eq', { low: 0.5, mid: -0.5, high: 1, midFreq: 2800 }),
+        make('multiBandComp', { lowThreshold: -20, midThreshold: -18, highThreshold: -22, ratio: 3, attack: 0.008, release: 0.18 }),
+        make('compressor', { threshold: -18, ratio: 3, attack: 0.01, release: 0.14, makeup: 2 }),
+        make('maximizer', { threshold: -13, ceiling: -0.7, release: 0.1, makeup: 5 }),
+      ],
+    };
+  }
   return {
     masterVolume: preset.masterVolume,
     plugins: [

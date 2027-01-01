@@ -1,19 +1,30 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import {
+  Activity,
+  AudioLines,
+  AudioWaveform,
   ChevronDown,
   Cpu,
+  Disc3,
   Filter,
   Flame,
   Gauge,
   GripVertical,
+  Layers,
   Mic,
   MoveHorizontal,
+  Music2,
+  Orbit,
   Power,
+  Radio,
+  Ratio,
   ShieldCheck,
+  Sparkle,
   SlidersHorizontal,
   Sparkles,
   Timer,
   Trash2,
+  Wind,
   VolumeX,
   Waves,
   Zap,
@@ -54,6 +65,53 @@ function getPluginIcon(type: PluginType) {
       return MoveHorizontal;
     case 'autotune':
       return Mic;
+    case 'digiComp':
+    case 'fbkComp':
+      return Ratio;
+    case 'gtrSqueeze':
+      return Gauge;
+    case 'multiBandComp':
+      return Layers;
+    case 'shaper':
+      return Activity;
+    case 'dDelay':
+      return Timer;
+    case 'filterEcho':
+      return Radio;
+    case 'vocalVerb':
+      return Sparkles;
+    case 'shimmer':
+      return Sparkle;
+    case 'tapeSim':
+      return Disc3;
+    case 'deltaDriver':
+    case 'valveScreamer':
+    case 'distortionPlus':
+    case 'buzzface':
+    case 'fuzzScreamer':
+    case 'houseOfMetal':
+    case 'mousepro':
+    case 'puffPie':
+      return Flame;
+    case 'phaser':
+      return Orbit;
+    case 'vibeToo':
+    case 'harmonizer':
+      return Music2;
+    case 'flanger':
+      return Waves;
+    case 'tremolo':
+      return AudioWaveform;
+    case 'autoPan':
+      return MoveHorizontal;
+    case 'ottawa':
+      return Wind;
+    case 'gater':
+      return AudioLines;
+    case 'voiceCleaner':
+      return Mic;
+    default:
+      return SlidersHorizontal;
   }
 }
 

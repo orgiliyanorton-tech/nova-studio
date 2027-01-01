@@ -523,6 +523,141 @@ class NovaBitcrusherProcessor extends AudioWorkletProcessor {
   }
 }
 registerProcessor('nova-bitcrusher', NovaBitcrusherProcessor);
+
+// Nova Pitch Shift: two crossfaded granular taps produce a clean chromatic
+// pitch shift. Used by the AutoPitch harmonizer and the Shimmer reverb.
+class NovaPitchShiftProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name: 'semitones', defaultValue: 0, minValue: -12, maxValue: 12, automationRate: 'k-rate' },
+      { name: 'blend', defaultValue: 1, minValue: 0, maxValue: 1, automationRate: 'k-rate' }
+    ];
+  }
+  constructor() {
+    super();
+    this.size = 8192;
+    this.mask = this.size - 1;
+    this.bufL = new Float32Array(this.size);
+    this.bufR = new Float32Array(this.size);
+    this.grain = 1536;
+    this.write = 0;
+    this.phase = 0;
+  }
+  read(buffer, position) {
+    var base = Math.floor(position);
+    var frac = position - base;
+    var i0 = ((base % this.size) + this.size) % this.size;
+    var i1 = (i0 + 1) % this.size;
+    return buffer[i0] * (1 - frac) + buffer[i1] * frac;
+  }
+  process(inputs, outputs, parameters) {
+    var output = outputs[0];
+    if (!output || !output.length) return true;
+    var input = inputs[0];
+    var n = output[0].length;
+    var ratio = Math.pow(2, parameters.semitones[0] / 12);
+    var blend = parameters.blend[0];
+    var stepPhase = (ratio - 1) / this.grain;
+    var win = this.grain;
+    var hasInput = input && input.length;
+    var dryL = hasInput ? input[0] : null;
+    var dryR = hasInput ? (input[1] || input[0]) : null;
+    var outL = output[0];
+    var outR = output[1] || output[0];
+    for (var i = 0; i < n; i++) {
+      var inL = dryL ? dryL[i] : 0;
+      var inR = dryR ? dryR[i] : inL;
+      var w = this.write & this.mask;
+      this.bufL[w] = inL;
+      this.bufR[w] = inR;
+      var pa = this.phase;
+      var pb = pa + 0.5;
+      if (pb >= 1) pb -= 1;
+      var ga = 0.5 - 0.5 * Math.cos(6.283185307179586 * pa);
+      var gb = 0.5 - 0.5 * Math.cos(6.283185307179586 * pb);
+      var posA = this.write - win * (1 - pa);
+      var posB = this.write - win * (1 - pb);
+      var wetL = this.read(this.bufL, posA) * ga + this.read(this.bufL, posB) * gb;
+      var wetR = this.read(this.bufR, posA) * ga + this.read(this.bufR, posB) * gb;
+      outL[i] = wetL * blend + inL * (1 - blend);
+      if (outR !== outL) outR[i] = wetR * blend + inR * (1 - blend);
+      this.write += 1;
+      this.phase += stepPhase;
+      if (this.phase >= 1) this.phase -= 1;
+      else if (this.phase < 0) this.phase += 1;
+    }
+    return true;
+  }
+}
+registerProcessor('nova-pitch-shift', NovaPitchShiftProcessor);
+
+// Nova Auto Wah (Ottawa): envelope-following resonant filter. A state variable
+// filter sweeps between the low/high bounds based on input level, then adds
+// analogue-style drive and a tone low-pass.
+class NovaAutoWahProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name: 'sensitivity', defaultValue: 2.5, minValue: 0.1, maxValue: 12, automationRate: 'k-rate' },
+      { name: 'low', defaultValue: 320, minValue: 80, maxValue: 2500, automationRate: 'k-rate' },
+      { name: 'high', defaultValue: 2600, minValue: 180, maxValue: 8000, automationRate: 'k-rate' },
+      { name: 'resonance', defaultValue: 5, minValue: 0.5, maxValue: 20, automationRate: 'k-rate' },
+      { name: 'drive', defaultValue: 1.6, minValue: 0.2, maxValue: 20, automationRate: 'k-rate' },
+      { name: 'tone', defaultValue: 8000, minValue: 800, maxValue: 16000, automationRate: 'k-rate' }
+    ];
+  }
+  constructor() {
+    super();
+    this.env = 0;
+    this.fc = 0;
+    this.toneL = 0;
+    this.toneR = 0;
+    this.lowL = 0;
+    this.bandL = 0;
+    this.lowR = 0;
+    this.bandR = 0;
+  }
+  process(inputs, outputs, parameters) {
+    var output = outputs[0];
+    if (!output || !output.length) return true;
+    var input = inputs[0];
+    var n = output[0].length;
+    var sens = parameters.sensitivity[0];
+    var low = parameters.low[0];
+    var high = Math.max(low + 100, parameters.high[0]);
+    var q = 1 / Math.max(0.3, parameters.resonance[0]);
+    var drive = parameters.drive[0];
+    var toneCoef = 1 - Math.exp(-6.283185307179586 * parameters.tone[0] / sampleRate);
+    var attack = 1 - Math.exp(-1 / (0.004 * sampleRate));
+    var release = 1 - Math.exp(-1 / (0.09 * sampleRate));
+    var driveNorm = Math.tanh(drive);
+    var hasInput = input && input.length;
+    var inL = hasInput ? input[0] : null;
+    var inR = hasInput ? (input[1] || input[0]) : null;
+    var outL = output[0];
+    var outR = output[1] || output[0];
+    for (var i = 0; i < n; i++) {
+      var xL = inL ? inL[i] : 0;
+      var xR = inR ? inR[i] : xL;
+      var level = Math.max(Math.abs(xL), Math.abs(xR));
+      this.env += (level - this.env) * (level > this.env ? attack : release);
+      var target = low + (high - low) * Math.min(1, this.env * sens);
+      this.fc += (target - this.fc) * 0.25;
+      var f = Math.min(1, Math.max(0.001, 2 * Math.sin(3.141592653589793 * this.fc / sampleRate)));
+      this.lowL += f * this.bandL;
+      this.bandL += f * (xL - this.lowL - q * this.bandL);
+      this.lowR += f * this.bandR;
+      this.bandR += f * (xR - this.lowR - q * this.bandR);
+      var yL = Math.tanh(this.bandL * drive) / driveNorm;
+      var yR = Math.tanh(this.bandR * drive) / driveNorm;
+      this.toneL += (yL - this.toneL) * toneCoef;
+      this.toneR += (yR - this.toneR) * toneCoef;
+      outL[i] = this.toneL;
+      if (outR !== outL) outR[i] = this.toneR;
+    }
+    return true;
+  }
+}
+registerProcessor('nova-autowah', NovaAutoWahProcessor);
 `;
 
 let workletUrl: string | null = null;

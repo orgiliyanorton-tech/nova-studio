@@ -1,5 +1,6 @@
 import { dbToGain } from '../constants';
 import type { PluginInstance, PluginType } from '../types';
+import { createExtraEffect } from './extraEffects';
 import { isWorkletReady } from './worklets';
 
 export interface EffectInstance {
@@ -919,8 +920,10 @@ export function createEffect(
     case 'stereoWidth':
       effect = createStereoWidth(ctx);
       break;
-    default:
-      effect = createEq(ctx);
+    default: {
+      const extra = createExtraEffect(ctx, type);
+      effect = extra ?? createEq(ctx);
+    }
   }
   effect.update(params);
   return effect;

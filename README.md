@@ -32,10 +32,10 @@ A browser-native music production studio inspired by BandLab, built with React +
 
 ### Mixer & Effects
 - میکسر با فیدر، پن، متر سطح، Mute/Solo و Auto-Mix
-- ۹ افکت Insert: **EQ3-M, BL1176, Space Maker, Ping Pong Delay, Chorus Ensemble, BL Driver, Multi Filter, Bit Bandit, Clean Limiter**
+- بیش از ۴۰ افکت Insert دسته‌بندی‌شده بر پایهٔ نام‌گذاری BandLab: **Dynamics** (BL1176، Digi Comp، FBK Compressor، GTR Squeeze، TecLab BA-2A، Multi-Band Comp، Noise Gate، DeEsser، Shaper)، **EQ & Tone** (EQ3-M، Graphic EQ، Multi Filter، Visual EQ)، **Space & Time** (Space Maker، Studio Reverb، Vocal Verb، Shimmer، D-Delay، Ping Pong Delay، Filter Echo)، **Color** (BL Driver، Delta Driver، Valve Screamer، Distortion Plus، Buzzface، Fuzz Screamer، House of Metal، Mousepro، Puff Pie، Tape Simulator، Bit Bandit)، **Modulation** (Chorus Ensemble، Flanger، Phaser، VibeToo، Tremolo، Auto-Pan، Ottawa، Gater، Dimension B) و **Master** (Clean Limiter)
 - Stereo engines: **Ping Pong Delay** is a true stereo ping-pong delay (echoes alternate L → R with cross-feedback), **Chorus Ensemble** runs quadrature LFOs on independent left/right delay lines, and **Bit Bandit** combines AudioWorklet sample-rate reduction with bit-depth quantization (plus tone and mix). Loop playback queues iterations ahead so background-tab timer throttling cannot leave gaps, and tracks added during playback start sounding immediately.
 - Run `npm test` for the logic test suite (automation curves, plugin definitions, grid snapping).
-- **Mastering Suite** با پریست‌های **Clean / Streaming / Club / Warm / Vocal Pop / Vocal Warm**
+- **Mastering Suite** با پریست‌های **Clean / Streaming / Club / Warm / Vocal Pop / Vocal Warm / Tape Glow / Loud & Clean**
 - دکمه‌های **Before / After** و **Mono** فقط برای شنیدن‌اند. خروجی WAV همیشه استریو، با زنجیرهٔ مستر و فیدر خروجی رندر می‌شود.
 - در **Master → Mix check → Analyze** بلندی یکپارچهٔ تخمینی (LUFS-I) و بیشینهٔ نمونه‌ها (dBFS) را ببینید. اندازه‌گیری با نرخ ۴۸ کیلوهرتز برای پروژه‌های تا ۵ دقیقه انجام می‌شود؛ True Peak نیست.
 - **Apply** فقط بهرهٔ خروجی را با در نظر گرفتن سقف ‎−۱ dBFS و محدودهٔ فیدر تغییر می‌دهد و ممکن است به عدد هدف نرسد. پس از تغییر دوباره Analyze بزنید.
@@ -48,7 +48,8 @@ A browser-native music production studio inspired by BandLab, built with React +
 - **DeEsser (DSER)**: دی‌اسر با سایدچین باندپس برای کنترل صدای «س/ش»
 - **Visual EQ**: اکولایزر اختصاصی وکال (Low Cut، Body، Mud، Presence، Air)
 - **TecLab BA-2A**: کمپرسور وکال با Parallel Blend
-- **Vocal Chain Presets**: با یک کلیک از منوی «Vocal chain…» در FX Rack — **Studio Vocals، Crispy Lead Vocals، R&B Vocals، Distorted Rock Vocal، Punchy Rap، Voice Cleaner، Hard Tune**
+- **Vocal Verb / Shimmer / Harmonizer / Voice Cleaner**: ریورب مخصوص وکال، ریورب شیمر با بازیابی اکتاو بالا (AudioWorklet pitch-shift)، هارمونی کروماتیک و پاک‌سازی یک‌دکمه‌ای (کات رامبل، دی‌هَرش، کنترل هیس)
+- **Vocal Chain Presets**: با یک کلیک از منوی «Vocal chain…» در FX Rack — **Studio Vocals، Crispy Lead Vocals، R&B Vocals، Distorted Rock Vocal، Punchy Rap، Voice Cleaner، Hard Tune، Harmony Stack، Broadcast Voice، Ambient Pop**
 - زنجیره‌ی پیشنهادی: Visual EQ → DeEsser → TecLab BA-2A → AutoPitch → Studio Reverb → Ping Pong Delay
 
 ### Recording & Export
