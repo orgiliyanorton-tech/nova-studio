@@ -116,10 +116,13 @@ export function FxRack() {
               aria-label="Add effect plugin"
             >
               <option value="">Add effect…</option>
-              {PLUGIN_LIST.filter((plugin) => plugin.type !== 'maximizer').map((plugin) => (
-                <option key={plugin.type} value={plugin.type}>
-                  {plugin.name} · {plugin.category}
-                </option>
+              {Object.entries(PLUGIN_LIST.filter((plugin) => plugin.type !== 'maximizer').reduce<Record<string, typeof PLUGIN_LIST>>((groups, plugin) => {
+                (groups[plugin.category] ??= []).push(plugin);
+                return groups;
+              }, {})).map(([category, plugins]) => (
+                <optgroup key={category} label={category}>
+                  {plugins.map((plugin) => <option key={plugin.type} value={plugin.type}>{plugin.name}</option>)}
+                </optgroup>
               ))}
             </select>
           </label>

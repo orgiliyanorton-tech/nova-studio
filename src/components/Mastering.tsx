@@ -88,7 +88,14 @@ export function Mastering() {
           <label className="add-plugin-select"><Plus size={14}/>
             <select aria-label="Add master effect" value="" onChange={e => { if (e.target.value) addPlugin('master', e.target.value as PluginType); }}>
               <option value="">Add effect</option>
-              {PLUGIN_LIST.filter(p => p.type !== 'autotune').map(p => <option key={p.type} value={p.type}>{p.name} · {p.category}</option>)}
+              {Object.entries(PLUGIN_LIST.filter(p => p.type !== 'autotune').reduce<Record<string, typeof PLUGIN_LIST>>((groups, plugin) => {
+                (groups[plugin.category] ??= []).push(plugin);
+                return groups;
+              }, {})).map(([category, plugins]) => (
+                <optgroup key={category} label={category}>
+                  {plugins.map(plugin => <option key={plugin.type} value={plugin.type}>{plugin.name}</option>)}
+                </optgroup>
+              ))}
             </select>
           </label>
         </div>

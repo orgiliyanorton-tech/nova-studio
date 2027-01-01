@@ -103,7 +103,7 @@ function MobileParamControl({
       <div className="mobile-param-heading"><span>{label}</span><span className="mobile-param-unit">{unit}</span></div>
       <div className="mobile-param-row">
         <input className="mobile-param-range" type="range" min={min} max={max} step={step} value={value} style={{ accentColor: accent }} aria-label={`${label} slider`} onChange={(event) => commit(Number(event.target.value))} onDoubleClick={onReset} />
-        <input className="mobile-param-number" type="number" min={min} max={max} step={step} value={Number.isFinite(value) ? value : min} aria-label={`${label} value`} onChange={(event) => { if (event.target.value !== '') commit(Number(event.target.value)); }} onBlur={(event) => { if (event.target.value === '') commit(min); }} />
+        <input className="mobile-param-number" type="number" min={min} max={max} step={step} value={Number.isFinite(value) ? value : min} aria-label={`${label} value`} onFocus={(event) => event.currentTarget.select()} onPointerDown={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} onChange={(event) => { if (event.target.value !== '') commit(Number(event.target.value)); }} onBlur={(event) => { if (event.target.value === '') commit(min); }} />
       </div>
     </div>
   );

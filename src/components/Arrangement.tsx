@@ -102,7 +102,7 @@ function ClipWaveform({
   const buffer = engine.getBuffer(clip.bufferId);
   let waveform = buffer ? waveformCache.get(buffer) : undefined;
   if (buffer && !waveform) {
-    const targetBuckets = Math.min(24000, Math.max(2048, Math.ceil(buffer.duration * 120)));
+    const targetBuckets = Math.min(8192, Math.max(1024, Math.ceil(buffer.duration * 72)));
     waveform = computeWaveform(buffer, targetBuckets);
     waveformCache.set(buffer, waveform);
   }
@@ -134,15 +134,16 @@ function ClipWaveform({
         peak = waveform[pos];
       }
     }
-    const amp = Math.min(1, peak * gainScale) * 48;
+    const amp = Math.min(1, peak * gainScale) * 50;
     const x = bar * WAVEFORM_BAR_PX + WAVEFORM_BAR_PX * 0.5;
     lines.push(
       <line
         key={bar}
         x1={x}
         x2={x}
-        y1={50 - Math.max(0.8, amp)}
-        y2={50 + Math.max(0.8, amp)}
+        y1={50 - Math.max(2.2, amp)}
+        y2={50 + Math.max(2.2, amp)}
+        className={amp > 30 ? 'wave-peak' : undefined}
         vectorEffect="non-scaling-stroke"
       />,
     );
