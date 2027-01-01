@@ -1,7 +1,7 @@
 import { defaultInstrument, getPlaybackEnd, getProjectDuration } from '../projectUtils';
 import type { LoopDefinition, Project, Track } from '../types';
 import { scheduleAutomation } from './automation';
-import { buildEffectChain, type EffectChain } from './effects';
+import { buildEffectChain, setEffectTempo, type EffectChain } from './effects';
 import { createLoopBuffer } from './loops';
 import { scheduleTrack } from './render';
 import { scheduleSynthNote, triggerDrum } from './synth';
@@ -225,6 +225,7 @@ export class AudioEngine {
 
   syncGraph(project: Project): void {
     this.project = project;
+    setEffectTempo(project.bpm);
     if (!this.ctx) {
       return;
     }

@@ -361,3 +361,38 @@ export function formatBars(seconds: number, bpm: number, beatsPerBar = 4): strin
   const sixteenth = Math.floor((beats % 1) * 4) + 1;
   return `${bar}.${beat}.${sixteenth}`;
 }
+
+// Tempo-synced note divisions used by the Ping Pong Delay. `beats` is measured
+// in quarter notes, so 1/4 = 1 beat and 1/1 = 4 beats.
+export const DELAY_DIVISIONS: { value: number; label: string; beats: number }[] = [
+  { value: 0, label: '1/1', beats: 4 },
+  { value: 1, label: '1/2', beats: 2 },
+  { value: 2, label: '1/4', beats: 1 },
+  { value: 3, label: '1/8', beats: 0.5 },
+  { value: 4, label: '1/16', beats: 0.25 },
+  { value: 5, label: '1/2.', beats: 3 },
+  { value: 6, label: '1/4.', beats: 1.5 },
+  { value: 7, label: '1/8.', beats: 0.75 },
+  { value: 8, label: '1/4T', beats: 2 / 3 },
+  { value: 9, label: '1/8T', beats: 1 / 3 },
+  { value: 10, label: '1/16T', beats: 1 / 6 },
+];
+
+export function delayDivisionSeconds(index: number, bpm: number): number {
+  const division = DELAY_DIVISIONS[Math.round(index)] ?? DELAY_DIVISIONS[2];
+  return (60 / Math.max(30, bpm)) * division.beats;
+}
+
+export function nearestDelayDivision(seconds: number, bpm: number): number {
+  const beat = 60 / Math.max(30, bpm);
+  let best = 0;
+  let bestDistance = Infinity;
+  for (const division of DELAY_DIVISIONS) {
+    const distance = Math.abs(division.beats * beat - seconds);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = division.value;
+    }
+  }
+  return best;
+}

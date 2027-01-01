@@ -1,7 +1,7 @@
 import { defaultInstrument } from '../projectUtils';
 import type { AudioClip, Project, Track } from '../types';
 import { scheduleAutomation } from './automation';
-import { buildEffectChain } from './effects';
+import { buildEffectChain, setEffectTempo } from './effects';
 import { scheduleSynthNote, triggerDrum } from './synth';
 import { ensureWorklet } from './worklets';
 
@@ -157,6 +157,7 @@ export async function renderProjectToBuffer(
   const tailSeconds = options.tailSeconds ?? 2.5;
   const contentEnd = getExportContentEnd(project, buffers);
   if (contentEnd <= 0) throw new Error('No audible clips to export');
+  setEffectTempo(project.bpm);
   const duration = contentEnd + Math.max(0, tailSeconds);
   const ctx = new OfflineAudioContext(2, Math.ceil(duration * sampleRate), sampleRate);
   await ensureWorklet(ctx);

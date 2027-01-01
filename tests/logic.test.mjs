@@ -136,3 +136,15 @@ test('worklet source compiles and registers every processor', () => {
     assert.ok(code.includes(`registerProcessor('${name}'`), `${name} is not registered`);
   }
 });
+
+test('Ping Pong Delay exposes tempo-synced left/right divisions', () => {
+  const definition = pluginDefs.PLUGIN_DEFINITIONS.delay;
+  const left = definition.params.find((param) => param.key === 'leftDelay');
+  const right = definition.params.find((param) => param.key === 'rightDelay');
+  assert.ok(left?.options?.some((option) => option.label === '1/4'));
+  assert.ok(right?.options?.some((option) => option.label === '1/8T'));
+  assert.ok(definition.params.some((param) => param.key === 'mix'));
+  assert.ok(definition.params.some((param) => param.key === 'feedback'));
+  assert.ok(definition.params.some((param) => param.key === 'cutoff'));
+  assert.ok(definition.params.some((param) => param.key === 'spread'));
+});

@@ -1,7 +1,19 @@
-import { dbToGain } from '../constants';
+import { dbToGain, delayDivisionSeconds, nearestDelayDivision } from '../constants';
 import type { PluginInstance, PluginType } from '../types';
 import { createExtraEffect } from './extraEffects';
 import { isWorkletReady } from './worklets';
+
+// Tempo-synced effects (Ping Pong Delay, ...) read the project tempo from here.
+// The engine and the offline renderer set it before building effect chains.
+let effectTempo = 120;
+
+export function setEffectTempo(bpm: number): void {
+  effectTempo = Number.isFinite(bpm) ? Math.max(30, Math.min(300, bpm)) : 120;
+}
+
+export function getEffectTempo(): number {
+  return effectTempo;
+}
 
 export interface EffectInstance {
   input: AudioNode;
@@ -168,28 +180,43 @@ function createDelay(ctx: BaseAudioContext): EffectInstance {
   const output = ctx.createGain();
   const dry = ctx.createGain();
   const wet = ctx.createGain();
-  // Stereo ping-pong: echoes alternate left → right → left through a cross-feedback loop.
-  const delayL = ctx.createDelay(2);
-  const delayR = ctx.createDelay(2);
+  // Stereo ping-pong: input -> delayL -> delayR -> feedback -> delayL, so echoes
+  // alternate left -> right -> left. Left/Right delay times are tempo-synced note
+  // divisions, Cutoff darkens every repeat and Spread sets how hard the echoes
+  // are panned (1 = hard ping-pong, 0 = centred).
+  const mono = ctx.createGain();
+  mono.channelCount = 1;
+  mono.channelCountMode = 'explicit';
+  mono.channelInterpretation = 'speakers';
+  const delayL = ctx.createDelay(4.5);
+  const delayR = ctx.createDelay(4.5);
   for (const delay of [delayL, delayR]) {
     delay.channelCount = 1;
     delay.channelCountMode = 'explicit';
   }
-  const toneL = ctx.createBiquadFilter();
-  const toneR = ctx.createBiquadFilter();
-  toneL.type = 'lowpass';
-  toneR.type = 'lowpass';
-  const feedbackL = ctx.createGain();
-  const feedbackR = ctx.createGain();
+  const cutoffL = ctx.createBiquadFilter();
+  const cutoffR = ctx.createBiquadFilter();
+  cutoffL.type = 'lowpass';
+  cutoffR.type = 'lowpass';
+  cutoffL.Q.value = 0.707;
+  cutoffR.Q.value = 0.707;
+  const feedback = ctx.createGain();
+  // Spread matrix: tap -> gain -> merger channel.
+  const tapLToL = ctx.createGain();
+  const tapLToR = ctx.createGain();
+  const tapRToL = ctx.createGain();
+  const tapRToR = ctx.createGain();
   const merger = ctx.createChannelMerger(2);
   input.connect(dry).connect(output);
-  input.connect(delayL);
-  delayL.connect(toneL);
-  toneL.connect(feedbackL).connect(delayR);
-  delayR.connect(toneR);
-  toneR.connect(feedbackR).connect(delayL);
-  toneL.connect(merger, 0, 0);
-  toneR.connect(merger, 0, 1);
+  input.connect(mono).connect(delayL);
+  delayL.connect(cutoffL);
+  cutoffL.connect(delayR);
+  delayR.connect(cutoffR);
+  cutoffR.connect(feedback).connect(delayL);
+  cutoffL.connect(tapLToL).connect(merger, 0, 0);
+  cutoffL.connect(tapLToR).connect(merger, 0, 1);
+  cutoffR.connect(tapRToL).connect(merger, 0, 0);
+  cutoffR.connect(tapRToR).connect(merger, 0, 1);
   merger.connect(wet).connect(output);
   return {
     input,
@@ -198,27 +225,32 @@ function createDelay(ctx: BaseAudioContext): EffectInstance {
       const mix = Math.max(0, Math.min(1, params.mix ?? 0.24));
       dry.gain.value = Math.cos((mix * Math.PI) / 2);
       wet.gain.value = Math.sin((mix * Math.PI) / 2);
-      const time = Math.max(0.01, Math.min(1.5, params.time ?? 0.28));
-      delayL.delayTime.value = time;
-      delayR.delayTime.value = time;
-      const feedback = Math.max(0, Math.min(0.9, params.feedback ?? 0.34));
-      feedbackL.gain.value = feedback;
-      feedbackR.gain.value = feedback;
-      toneL.frequency.value = params.tone ?? 4800;
-      toneR.frequency.value = params.tone ?? 4800;
+      // Legacy projects stored a free-running `time` in seconds; map it onto the
+      // closest note division at the current tempo.
+      const legacyTime = typeof params.time === 'number' ? params.time : null;
+      const leftIndex = params.leftDelay ?? (legacyTime !== null ? nearestDelayDivision(legacyTime, effectTempo) : 2);
+      const rightIndex = params.rightDelay ?? leftIndex;
+      delayL.delayTime.value = Math.max(0.01, Math.min(4, delayDivisionSeconds(leftIndex, effectTempo)));
+      delayR.delayTime.value = Math.max(0.01, Math.min(4, delayDivisionSeconds(rightIndex, effectTempo)));
+      feedback.gain.value = Math.max(0, Math.min(0.92, params.feedback ?? 0.34));
+      const cutoff = Math.max(400, Math.min(16000, params.cutoff ?? params.tone ?? 6000));
+      cutoffL.frequency.value = cutoff;
+      cutoffR.frequency.value = cutoff;
+      const spread = Math.max(0, Math.min(1, params.spread ?? 1));
+      const same = 0.5 + 0.5 * spread;
+      const cross = 0.5 - 0.5 * spread;
+      tapLToL.gain.value = same;
+      tapRToR.gain.value = same;
+      tapLToR.gain.value = cross;
+      tapRToL.gain.value = cross;
     },
     dispose() {
-      input.disconnect();
-      dry.disconnect();
-      delayL.disconnect();
-      delayR.disconnect();
-      toneL.disconnect();
-      toneR.disconnect();
-      feedbackL.disconnect();
-      feedbackR.disconnect();
-      merger.disconnect();
-      wet.disconnect();
-      output.disconnect();
+      for (const node of [
+        input, dry, mono, delayL, delayR, cutoffL, cutoffR, feedback,
+        tapLToL, tapLToR, tapRToL, tapRToR, merger, wet, output,
+      ]) {
+        node.disconnect();
+      }
     },
   };
 }

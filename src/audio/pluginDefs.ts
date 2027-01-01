@@ -1,4 +1,4 @@
-import { NOTE_NAMES, SCALES, uid } from '../constants';
+import { DELAY_DIVISIONS, NOTE_NAMES, SCALES, uid } from '../constants';
 import type { PluginDefinition, PluginInstance, PluginParamDefinition, PluginType } from '../types';
 
 // Shared control set for the analogue-style drive/amp pedals (Delta Driver,
@@ -76,13 +76,15 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
     name: 'Ping Pong Delay',
     shortName: 'PING',
     category: 'Space',
-    description: 'Tempo-friendly echo with feedback, tone shaping and wet/dry control.',
+    description: 'Tempo-synced stereo ping-pong echo with independent left/right note divisions, feedback, cutoff and spread.',
     accent: '#22d3ee',
     params: [
-      { key: 'time', label: 'Time', min: 0.02, max: 1.2, step: 0.005, unit: 's', defaultValue: 0.28 },
-      { key: 'feedback', label: 'Feedback', min: 0, max: 0.9, step: 0.01, unit: '%', defaultValue: 0.34 },
       { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.01, unit: '%', defaultValue: 0.24 },
-      { key: 'tone', label: 'Tone', min: 800, max: 14000, step: 50, unit: 'Hz', defaultValue: 4800 },
+      { key: 'leftDelay', label: 'Left Delay', min: 0, max: DELAY_DIVISIONS.length - 1, step: 1, unit: '', defaultValue: 2, options: DELAY_DIVISIONS.map(({ value, label }) => ({ value, label })) },
+      { key: 'rightDelay', label: 'Right Delay', min: 0, max: DELAY_DIVISIONS.length - 1, step: 1, unit: '', defaultValue: 2, options: DELAY_DIVISIONS.map(({ value, label }) => ({ value, label })) },
+      { key: 'feedback', label: 'Feedback', min: 0, max: 0.92, step: 0.01, unit: '%', defaultValue: 0.34 },
+      { key: 'cutoff', label: 'Cutoff', min: 400, max: 16000, step: 50, unit: 'Hz', defaultValue: 6000 },
+      { key: 'spread', label: 'Spread', min: 0, max: 1, step: 0.01, unit: '%', defaultValue: 1 },
     ],
   },
   chorus: {
