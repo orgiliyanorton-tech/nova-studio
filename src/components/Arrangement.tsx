@@ -120,7 +120,8 @@ function ClipWaveform({
   const lastBar = Math.min(totalBars - 1, Math.ceil((offsetPx + pxWidth) / WAVEFORM_BAR_PX));
   const gainScale = clamp(clip.gain, 0, 2);
 
-  const lines = [];
+  const topPoints: string[] = [];
+  const bottomPoints: string[] = [];
   for (let bar = firstBar; bar <= lastBar; bar += 1) {
     const barStartSec = (bar * WAVEFORM_BAR_PX) / zoom;
     const barEndSec = ((bar + 1) * WAVEFORM_BAR_PX) / zoom;
@@ -136,18 +137,14 @@ function ClipWaveform({
     }
     const amp = Math.min(1, peak * gainScale) * 50;
     const x = bar * WAVEFORM_BAR_PX + WAVEFORM_BAR_PX * 0.5;
-    lines.push(
-      <line
-        key={bar}
-        x1={x}
-        x2={x}
-        y1={50 - Math.max(2.2, amp)}
-        y2={50 + Math.max(2.2, amp)}
-        className={amp > 30 ? 'wave-peak' : undefined}
-        vectorEffect="non-scaling-stroke"
-      />,
-    );
+    const amplitude = Math.max(2.2, amp);
+    topPoints.push(`${x} ${50 - amplitude}`);
+    bottomPoints.push(`${x} ${50 + amplitude}`);
   }
+
+  const waveformPath = topPoints.length > 0
+    ? `M ${topPoints.join(' L ')} L ${bottomPoints.reverse().join(' L ')} Z`
+    : '';
 
   return (
     <svg
@@ -157,7 +154,7 @@ function ClipWaveform({
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      {lines}
+      {waveformPath && <path d={waveformPath} />}
     </svg>
   );
 }

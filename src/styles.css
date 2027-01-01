@@ -1680,16 +1680,13 @@ select:focus-visible,
   pointer-events: none;
 }
 
-.clip-waveform line {
-  stroke: rgba(255, 255, 255, 0.94);
-  stroke-width: 2.15px;
-  stroke-linecap: round;
+.clip-waveform path {
+  fill: var(--clip-color, #ffffff);
+  fill-opacity: 0.62;
+  stroke: rgba(255, 255, 255, 0.84);
+  stroke-width: 0.85px;
+  stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-}
-
-.clip-waveform line.wave-peak {
-  stroke: #ffffff;
-  stroke-width: 2.9px;
 }
 
 .clip-waveform span {
