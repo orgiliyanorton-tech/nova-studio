@@ -473,6 +473,56 @@ class NovaPeakLimiter extends AudioWorkletProcessor {
   }
 }
 registerProcessor('nova-peak-limiter', NovaPeakLimiter);
+
+// Lo-Fi Crusher: sample-and-hold rate reduction followed by bit-depth quantization.
+class NovaBitcrusherProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [
+      { name: 'bits', defaultValue: 9, minValue: 2, maxValue: 16, automationRate: 'k-rate' },
+      { name: 'rate', defaultValue: 12000, minValue: 200, maxValue: 48000, automationRate: 'k-rate' }
+    ];
+  }
+  constructor() {
+    super();
+    this.phase = 0;
+    this.held = [0, 0];
+  }
+  process(inputs, outputs, parameters) {
+    var input = inputs[0], output = outputs[0];
+    if (!input || !input.length) {
+      for (var c = 0; c < output.length; c++) output[c].fill(0);
+      return true;
+    }
+    var bits = Math.max(2, Math.min(16, Math.round(parameters.bits[0])));
+    var levels = Math.pow(2, bits - 1);
+    var rate = Math.max(200, Math.min(sampleRate, parameters.rate[0]));
+    var step = rate / sampleRate;
+    var n = output[0].length;
+    var phase = this.phase;
+    for (var ch = 0; ch < output.length; ch++) {
+      var slot = Math.min(ch, 1);
+      var src = input[Math.min(ch, input.length - 1)];
+      var dst = output[ch];
+      var held = this.held[slot];
+      var p = phase;
+      for (var i = 0; i < n; i++) {
+        p += step;
+        if (p >= 1) {
+          p -= Math.floor(p);
+          var s = src[i];
+          if (s > 1) s = 1; else if (s < -1) s = -1;
+          held = Math.round(s * levels) / levels;
+        }
+        dst[i] = held;
+      }
+      this.held[slot] = held;
+    }
+    this.phase = phase + n * step;
+    this.phase -= Math.floor(this.phase);
+    return true;
+  }
+}
+registerProcessor('nova-bitcrusher', NovaBitcrusherProcessor);
 `;
 
 let workletUrl: string | null = null;

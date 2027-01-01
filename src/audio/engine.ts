@@ -76,6 +76,7 @@ export class AudioEngine {
   private buffers = new Map<string, AudioBuffer>();
   private project: Project | null = null;
   private playing = false;
+  private scheduledTrackIds = new Set<string>();
   private startCtxTime = 0;
   private startPosition = 0;
   private endTimer: number | null = null;
@@ -232,12 +233,23 @@ export class AudioEngine {
       const position = this.getPosition();
       const end = project.loopEnabled ? project.loopEnd : getProjectDuration(project);
       const when = this.ctx.currentTime + 0.04;
+      const liveIds = new Set(project.tracks.map((track) => track.id));
+      for (const id of this.scheduledTrackIds) {
+        if (!liveIds.has(id)) {
+          this.scheduledTrackIds.delete(id);
+        }
+      }
       for (const track of project.tracks) {
         const node = this.trackNodes.get(track.id);
         if (!node) {
           continue;
         }
         scheduleAutomation(node.automationGain.gain, track.automation, when, position, end);
+        // Tracks created while the transport is rolling still start sounding immediately.
+        if (!this.scheduledTrackIds.has(track.id)) {
+          this.scheduledTrackIds.add(track.id);
+          scheduleTrack(this.ctx, node.input, track, this.buffers, when, position, end);
+        }
       }
     }
   }
@@ -297,6 +309,7 @@ export class AudioEngine {
       nodes.input.disconnect();
     }
     this.trackNodes.clear();
+    this.scheduledTrackIds.clear();
     this.masterChain?.dispose();
     this.masterGain?.disconnect();
     this.masterAnalyser?.disconnect();
@@ -347,18 +360,23 @@ export class AudioEngine {
     this.startCtxTime = when;
     this.startPosition = position;
     this.playing = true;
+    this.scheduledTrackIds = new Set(project.tracks.map((track) => track.id));
     this.scheduleWindow(project, position, firstEnd, when);
 
     if (loopEnabled) {
       const loopLength = project.loopEnd - project.loopStart;
+      // Queue loop iterations well ahead so timer throttling (background tabs) cannot leave gaps.
+      const lookahead = 1.5;
       let nextWhen = when + Math.max(0.01, project.loopEnd - position);
       const scheduleNextLoop = () => {
         if (!this.playing || !this.ctx) {
           return;
         }
-        this.scheduleWindow(project, project.loopStart, project.loopEnd, nextWhen);
-        nextWhen += loopLength;
-        const delay = Math.max(40, (nextWhen - this.ctx.currentTime - 0.45) * 1000);
+        while (nextWhen - this.ctx.currentTime < lookahead) {
+          this.scheduleWindow(project, project.loopStart, project.loopEnd, nextWhen);
+          nextWhen += loopLength;
+        }
+        const delay = Math.max(40, (nextWhen - this.ctx.currentTime - lookahead) * 1000);
         this.loopTimer = window.setTimeout(scheduleNextLoop, delay);
       };
       scheduleNextLoop();

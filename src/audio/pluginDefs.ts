@@ -103,10 +103,11 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
     name: 'Lo-Fi Crusher',
     shortName: 'CRUSH',
     category: 'Color',
-    description: 'Bit-depth reduction and tone filtering for lo-fi grit and texture.',
+    description: 'Bit-depth reduction and sample-rate crush with tone filtering for lo-fi grit and texture.',
     accent: '#eab308',
     params: [
       { key: 'bits', label: 'Bits', min: 2, max: 16, step: 1, unit: 'bit', defaultValue: 9 },
+      { key: 'rate', label: 'Rate', min: 1000, max: 48000, step: 100, unit: 'Hz', defaultValue: 12000 },
       { key: 'tone', label: 'Tone', min: 800, max: 14000, step: 50, unit: 'Hz', defaultValue: 6200 },
       { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.01, unit: '%', defaultValue: 0.55 },
     ],

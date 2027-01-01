@@ -312,3 +312,45 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior-y: contain; }
  .phone-nav{padding-top:0}
  .phone-nav>button:not(.tools-shade) svg{width:16px;height:16px}
 }
+
+/* ===================================================================
+   BandLab-style flush track stack + global track-controls toggle
+   =================================================================== */
+.ruler-corner{gap:5px}
+.ruler-corner-label{margin-right:auto}
+.ruler-corner-zoom{font-variant-numeric:tabular-nums;white-space:nowrap}
+.track-controls-toggle{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;flex:none;color:var(--iris);background:#a68aff1c;border:1px solid #b6a4ff38;border-radius:7px;cursor:pointer;transition:background .15s,color .15s,transform .15s}
+.track-controls-toggle:hover{background:#a68aff33;color:#e4dbff}
+.track-controls-toggle:active{transform:scale(.94)}
+.track-controls-toggle.is-collapsed{color:#cfd4e6;background:#ffffff0d;border-color:var(--border)}
+@media(max-width:680px){.ruler-corner-zoom{display:none}}
+
+/* Tracks sit flush against each other so lanes line up for mixing. */
+.track-row{margin:0}
+.track-row + .track-row{border-top:1px solid rgba(255,255,255,.05)}
+.track-lane{box-shadow:inset 0 -1px 0 rgba(255,255,255,.045)}
+.arrangement-panel{--track-row-h:64px}
+.timeline-clip{top:4px;height:56px;border-radius:7px}
+.clip-header{height:17px;padding:2px 7px 0;font-size:9.5px}
+.clip-waveform{bottom:2px;height:31px}
+.clip-midi-preview{top:19px;bottom:2px}
+
+/* Collapsed: hide volume slider, M/S/record and tools; rows become compact headers. */
+.arrangement-panel.tracks-collapsed{--track-row-h:34px}
+.arrangement-panel.tracks-collapsed .track-volume-row,
+.arrangement-panel.tracks-collapsed .track-controls{display:none}
+.arrangement-panel.tracks-collapsed .track-header-main{flex-direction:row;align-items:center;padding:0 8px;gap:0}
+.arrangement-panel.tracks-collapsed .track-identity{flex:1;gap:6px}
+.arrangement-panel.tracks-collapsed .track-icon{width:18px;height:18px;border-radius:5px}
+.arrangement-panel.tracks-collapsed .track-name-input{font-size:11.5px;padding:2px 4px}
+.arrangement-panel.tracks-collapsed .track-lane{background-image:linear-gradient(to right,rgba(255,255,255,.06) 1px,transparent 1px)}
+.arrangement-panel.tracks-collapsed .timeline-clip{top:3px;height:28px;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.28)}
+.arrangement-panel.tracks-collapsed .timeline-clip.is-selected{box-shadow:0 0 0 2px rgba(139,92,246,.4)}
+.arrangement-panel.tracks-collapsed .clip-header{height:15px;padding:2px 6px 0;font-size:9px}
+.arrangement-panel.tracks-collapsed .clip-header em{display:none}
+.arrangement-panel.tracks-collapsed .clip-waveform{bottom:1px;height:12px;opacity:.82}
+.arrangement-panel.tracks-collapsed .clip-midi-preview{top:16px;bottom:1px}
+.arrangement-panel.tracks-collapsed .clip-empty-notes,
+.arrangement-panel.tracks-collapsed .clip-fade-handle,
+.arrangement-panel.tracks-collapsed .clip-resize-handle{display:none}
+.arrangement-panel.tracks-collapsed .recording-preview-label{top:2px}

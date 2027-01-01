@@ -167,13 +167,29 @@ function createDelay(ctx: BaseAudioContext): EffectInstance {
   const output = ctx.createGain();
   const dry = ctx.createGain();
   const wet = ctx.createGain();
-  const delay = ctx.createDelay(2);
-  const feedback = ctx.createGain();
-  const tone = ctx.createBiquadFilter();
-  tone.type = 'lowpass';
+  // Stereo ping-pong: echoes alternate left → right → left through a cross-feedback loop.
+  const delayL = ctx.createDelay(2);
+  const delayR = ctx.createDelay(2);
+  for (const delay of [delayL, delayR]) {
+    delay.channelCount = 1;
+    delay.channelCountMode = 'explicit';
+  }
+  const toneL = ctx.createBiquadFilter();
+  const toneR = ctx.createBiquadFilter();
+  toneL.type = 'lowpass';
+  toneR.type = 'lowpass';
+  const feedbackL = ctx.createGain();
+  const feedbackR = ctx.createGain();
+  const merger = ctx.createChannelMerger(2);
   input.connect(dry).connect(output);
-  input.connect(delay).connect(tone).connect(wet).connect(output);
-  tone.connect(feedback).connect(delay);
+  input.connect(delayL);
+  delayL.connect(toneL);
+  toneL.connect(feedbackL).connect(delayR);
+  delayR.connect(toneR);
+  toneR.connect(feedbackR).connect(delayL);
+  toneL.connect(merger, 0, 0);
+  toneR.connect(merger, 0, 1);
+  merger.connect(wet).connect(output);
   return {
     input,
     output,
@@ -181,16 +197,25 @@ function createDelay(ctx: BaseAudioContext): EffectInstance {
       const mix = Math.max(0, Math.min(1, params.mix ?? 0.24));
       dry.gain.value = Math.cos((mix * Math.PI) / 2);
       wet.gain.value = Math.sin((mix * Math.PI) / 2);
-      delay.delayTime.value = Math.max(0.01, params.time ?? 0.28);
-      feedback.gain.value = Math.max(0, Math.min(0.92, params.feedback ?? 0.34));
-      tone.frequency.value = params.tone ?? 4800;
+      const time = Math.max(0.01, Math.min(1.5, params.time ?? 0.28));
+      delayL.delayTime.value = time;
+      delayR.delayTime.value = time;
+      const feedback = Math.max(0, Math.min(0.9, params.feedback ?? 0.34));
+      feedbackL.gain.value = feedback;
+      feedbackR.gain.value = feedback;
+      toneL.frequency.value = params.tone ?? 4800;
+      toneR.frequency.value = params.tone ?? 4800;
     },
     dispose() {
       input.disconnect();
       dry.disconnect();
-      delay.disconnect();
-      tone.disconnect();
-      feedback.disconnect();
+      delayL.disconnect();
+      delayR.disconnect();
+      toneL.disconnect();
+      toneR.disconnect();
+      feedbackL.disconnect();
+      feedbackR.disconnect();
+      merger.disconnect();
       wet.disconnect();
       output.disconnect();
     },
@@ -199,17 +224,35 @@ function createDelay(ctx: BaseAudioContext): EffectInstance {
 
 function createChorus(ctx: BaseAudioContext): EffectInstance {
   const input = ctx.createGain();
+  input.channelCount = 2;
+  input.channelCountMode = 'explicit';
   const output = ctx.createGain();
   const dry = ctx.createGain();
   const wet = ctx.createGain();
-  const delay = ctx.createDelay(0.2);
-  const lfo = ctx.createOscillator();
-  const lfoGain = ctx.createGain();
-  lfo.type = 'sine';
-  lfo.connect(lfoGain).connect(delay.delayTime);
-  lfo.start();
+  const splitter = ctx.createChannelSplitter(2);
+  const merger = ctx.createChannelMerger(2);
+  const delayL = ctx.createDelay(0.2);
+  const delayR = ctx.createDelay(0.2);
+  const wetL = ctx.createGain();
+  const wetR = ctx.createGain();
+  const lfoL = ctx.createOscillator();
+  const lfoR = ctx.createOscillator();
+  const depthL = ctx.createGain();
+  const depthR = ctx.createGain();
+  // Quadrature LFOs (0° / 90°) give the left and right voices independent movement.
+  lfoL.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0, 0]), new Float32Array([0, 1]), { disableNormalization: true }));
+  lfoR.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0, 1]), new Float32Array([0, 0]), { disableNormalization: true }));
+  lfoL.connect(depthL).connect(delayL.delayTime);
+  lfoR.connect(depthR).connect(delayR.delayTime);
+  lfoL.start();
+  lfoR.start();
   input.connect(dry).connect(output);
-  input.connect(delay).connect(wet).connect(output);
+  input.connect(splitter);
+  splitter.connect(delayL, 0);
+  splitter.connect(delayR, 1);
+  delayL.connect(wetL).connect(merger, 0, 0);
+  delayR.connect(wetR).connect(merger, 0, 1);
+  merger.connect(wet).connect(output);
   return {
     input,
     output,
@@ -217,21 +260,37 @@ function createChorus(ctx: BaseAudioContext): EffectInstance {
       const mix = Math.max(0, Math.min(1, params.mix ?? 0.36));
       dry.gain.value = Math.cos((mix * Math.PI) / 2);
       wet.gain.value = Math.sin((mix * Math.PI) / 2);
-      delay.delayTime.value = params.delay ?? 0.018;
-      lfo.frequency.value = params.rate ?? 0.7;
-      lfoGain.gain.value = 0.0005 + (params.depth ?? 0.55) * 0.009;
+      const base = Math.max(0.005, Math.min(0.05, params.delay ?? 0.018));
+      delayL.delayTime.value = base;
+      delayR.delayTime.value = base;
+      // Keep modulation below the base delay so delayTime never dips under zero.
+      const sweep = Math.min(0.0005 + Math.max(0, Math.min(1, params.depth ?? 0.55)) * 0.006, base * 0.85);
+      depthL.gain.value = sweep;
+      depthR.gain.value = sweep;
+      const rate = Math.max(0.05, Math.min(8, params.rate ?? 0.7));
+      lfoL.frequency.value = rate;
+      lfoR.frequency.value = rate;
     },
     dispose() {
-      try {
-        lfo.stop();
-      } catch {
-        // Oscillator may already be stopped by the context.
+      for (const lfo of [lfoL, lfoR]) {
+        try {
+          lfo.stop();
+        } catch {
+          // Oscillator may already be stopped by the context.
+        }
       }
       input.disconnect();
+      splitter.disconnect();
+      delayL.disconnect();
+      delayR.disconnect();
+      wetL.disconnect();
+      wetR.disconnect();
+      merger.disconnect();
+      lfoL.disconnect();
+      lfoR.disconnect();
+      depthL.disconnect();
+      depthR.disconnect();
       dry.disconnect();
-      delay.disconnect();
-      lfo.disconnect();
-      lfoGain.disconnect();
       wet.disconnect();
       output.disconnect();
     },
@@ -301,11 +360,30 @@ function createBitcrusher(ctx: BaseAudioContext): EffectInstance {
   const output = ctx.createGain();
   const dry = ctx.createGain();
   const wet = ctx.createGain();
-  const shaper = ctx.createWaveShaper();
   const tone = ctx.createBiquadFilter();
   tone.type = 'lowpass';
+  let crusher: AudioWorkletNode | null = null;
+  let shaper: WaveShaperNode | null = null;
+  if (isWorkletReady(ctx)) {
+    try {
+      crusher = new AudioWorkletNode(ctx, 'nova-bitcrusher', {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+      });
+      input.connect(crusher);
+      crusher.connect(tone);
+    } catch {
+      crusher = null;
+    }
+  }
+  if (!crusher) {
+    // Fallback for contexts without AudioWorklet: waveshaper-only bit reduction.
+    shaper = ctx.createWaveShaper();
+    input.connect(shaper).connect(tone);
+  }
   input.connect(dry).connect(output);
-  input.connect(shaper).connect(tone).connect(wet).connect(output);
+  tone.connect(wet).connect(output);
   let lastBits = -1;
   return {
     input,
@@ -316,7 +394,12 @@ function createBitcrusher(ctx: BaseAudioContext): EffectInstance {
       wet.gain.value = Math.sin((mix * Math.PI) / 2);
       tone.frequency.value = params.tone ?? 6200;
       const bits = Math.round(params.bits ?? 9);
-      if (bits !== lastBits) {
+      if (crusher) {
+        const bitsParam = crusher.parameters.get('bits');
+        if (bitsParam) bitsParam.value = bits;
+        const rateParam = crusher.parameters.get('rate');
+        if (rateParam) rateParam.value = Math.max(200, Math.min(ctx.sampleRate, params.rate ?? 12000));
+      } else if (shaper && bits !== lastBits) {
         lastBits = bits;
         shaper.curve = createBitCurve(bits);
       }
@@ -324,7 +407,8 @@ function createBitcrusher(ctx: BaseAudioContext): EffectInstance {
     dispose() {
       input.disconnect();
       dry.disconnect();
-      shaper.disconnect();
+      crusher?.disconnect();
+      shaper?.disconnect();
       tone.disconnect();
       wet.disconnect();
       output.disconnect();
@@ -336,23 +420,30 @@ function createMaximizer(ctx: BaseAudioContext): EffectInstance {
   const input = ctx.createGain();
   const output = ctx.createGain();
   const compressor = ctx.createDynamicsCompressor();
-  const limiter = isWorkletReady(ctx)
-    ? new AudioWorkletNode(ctx, 'nova-peak-limiter', { outputChannelCount: [2] })
-    : ctx.createDynamicsCompressor();
   const makeup = ctx.createGain();
+  let workletLimiter: AudioWorkletNode | null = null;
+  if (isWorkletReady(ctx)) {
+    try {
+      workletLimiter = new AudioWorkletNode(ctx, 'nova-peak-limiter', { outputChannelCount: [2] });
+    } catch {
+      workletLimiter = null;
+    }
+  }
+  const limiter: AudioNode = workletLimiter ?? ctx.createDynamicsCompressor();
   compressor.ratio.value = 3;
   compressor.knee.value = 10;
   input.connect(compressor).connect(makeup).connect(limiter);
-  if ('parameters' in limiter) {
+  if (workletLimiter) {
     limiter.connect(output);
   } else {
     // Fallback for contexts without AudioWorklet. Bound compressor overshoot.
-    limiter.ratio.value = 20;
-    limiter.knee.value = 0;
-    limiter.attack.value = 0.001;
+    const fallback = limiter as DynamicsCompressorNode;
+    fallback.ratio.value = 20;
+    fallback.knee.value = 0;
+    fallback.attack.value = 0.001;
     const guard = ctx.createWaveShaper();
     guard.curve = new Float32Array([-1, 0, 1]);
-    limiter.connect(guard).connect(output);
+    fallback.connect(guard).connect(output);
   }
   return {
     input,
@@ -360,17 +451,20 @@ function createMaximizer(ctx: BaseAudioContext): EffectInstance {
     update(params) {
       compressor.threshold.value = params.threshold ?? -12;
       compressor.attack.value = 0.006;
-      compressor.release.value = (params.release ?? 0.12) * 2.2;
-      const ceiling = params.ceiling ?? -0.8;
       const release = params.release ?? 0.12;
+      compressor.release.value = release * 2.2;
+      const ceiling = params.ceiling ?? -0.8;
       const boost = dbToGain(params.makeup ?? 3);
-      if ('parameters' in limiter) {
-        limiter.parameters.get('ceiling')!.value = ceiling;
-        limiter.parameters.get('release')!.value = release;
+      if (workletLimiter) {
+        const ceilingParam = workletLimiter.parameters.get('ceiling');
+        if (ceilingParam) ceilingParam.value = ceiling;
+        const releaseParam = workletLimiter.parameters.get('release');
+        if (releaseParam) releaseParam.value = release;
         makeup.gain.value = boost;
       } else {
-        limiter.threshold.value = 0;
-        limiter.release.value = release;
+        const fallback = limiter as DynamicsCompressorNode;
+        fallback.threshold.value = 0;
+        fallback.release.value = release;
         output.gain.value = dbToGain(ceiling);
         makeup.gain.value = boost / output.gain.value;
       }

@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type Keyboard
 import {
   Activity,
   AudioWaveform,
+  ChevronDown,
+  ChevronUp,
+  Copy,
   Drum,
   Ellipsis,
   Minus,
@@ -381,6 +384,10 @@ export function Arrangement() {
   const addMidiTrack = useStudio((state) => state.addMidiTrack);
   const addDrumTrack = useStudio((state) => state.addDrumTrack);
   const removeTrack = useStudio((state) => state.removeTrack);
+  const duplicateTrack = useStudio((state) => state.duplicateTrack);
+  const duplicateClip = useStudio((state) => state.duplicateClip);
+  const trackControlsCollapsed = useStudio((state) => state.trackControlsCollapsed);
+  const toggleTrackControls = useStudio((state) => state.toggleTrackControls);
   const toggleMute = useStudio((state) => state.toggleMute);
   const toggleSolo = useStudio((state) => state.toggleSolo);
   const toggleArm = useStudio((state) => state.toggleArm);
@@ -953,7 +960,7 @@ export function Arrangement() {
   };
 
   return (
-    <section className="arrangement-panel">
+    <section className={`arrangement-panel ${trackControlsCollapsed ? 'tracks-collapsed' : ''}`}>
       <div className={`arrangement-toolbar ${settingsOpen ? 'settings-open' : ''}`}>
         <div className="arrangement-add-tracks">
           <button className="toolbar-button add-track-btn" onClick={() => addAudioTrack()} title="Add Audio track">
@@ -1161,8 +1168,18 @@ export function Arrangement() {
         <div className="timeline-content" style={{ width: `calc(var(--track-header-w) + ${timelineWidth}px)` }}>
           <div className="ruler-row">
             <div className="ruler-corner" style={{ width: 'var(--track-header-w)' }}>
-              <span>TIMELINE</span>
-              <span>{Math.round(zoom)} px/s</span>
+              <span className="ruler-corner-label">TIMELINE</span>
+              <span className="ruler-corner-zoom">{Math.round(zoom)} px/s</span>
+              <button
+                type="button"
+                className={`track-controls-toggle ${trackControlsCollapsed ? 'is-collapsed' : ''}`}
+                aria-pressed={!trackControlsCollapsed}
+                aria-label={trackControlsCollapsed ? 'Expand track controls' : 'Collapse track controls'}
+                title={trackControlsCollapsed ? 'Show volume, mute, solo & record for all tracks' : 'Hide volume, mute, solo & record for all tracks'}
+                onClick={(event) => { event.stopPropagation(); toggleTrackControls(); }}
+              >
+                {trackControlsCollapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+              </button>
             </div>
             <div
               ref={rulerRef}
@@ -1240,7 +1257,6 @@ export function Arrangement() {
                   onPointerUp={closeLongPress}
                   onPointerCancel={closeLongPress}
                   onContextMenu={(event) => {
-                    if ((event.target as HTMLElement).closest('input')) return;
                     event.preventDefault();
                     event.stopPropagation();
                     if ((event.nativeEvent as PointerEvent).pointerType === 'touch') return;
@@ -1570,6 +1586,18 @@ export function Arrangement() {
                   )}
                   <button
                     role="menuitem"
+                    aria-label="Duplicate clip"
+                    title="Duplicate clip"
+                    onClick={() => {
+                      const clipId = trackMenu.clipId;
+                      setTrackMenu(null);
+                      if (clipId) duplicateClip(clipId);
+                    }}
+                  >
+                    <Copy size={16} /><span>Duplicate clip</span>
+                  </button>
+                  <button
+                    role="menuitem"
                     className="danger"
                     aria-label="Delete clip"
                     title="Delete clip"
@@ -1598,6 +1626,7 @@ export function Arrangement() {
                 <>
                   <button role="menuitem" title="Open effects rack" aria-label="Open effects rack" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); selectTrack(id); setBottomTab('fx'); }}><Sparkles size={16} /><span>Open effects rack</span></button>
                   <button role="menuitem" title="Open automation" aria-label="Open automation" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); selectTrack(id); setBottomTab('automation'); }}><Activity size={16} /><span>Open automation</span></button>
+                  <button role="menuitem" title="Duplicate track" aria-label="Duplicate track" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); duplicateTrack(id); }}><Copy size={16} /><span>Duplicate track</span></button>
                   {!trackMenu.clipId && <button role="menuitem" className="danger" title="Delete track" aria-label="Delete track" onClick={() => { const id = trackMenu.trackId; setTrackMenu(null); removeTrack(id); }}><Trash2 size={16} /><span>Delete track</span></button>}
                 </>
               )}

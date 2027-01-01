@@ -11,6 +11,8 @@ A browser-native music production studio inspired by BandLab, built with React +
 ## ✨ امکانات / Features
 
 ### Arrangement & Timeline
+- BandLab-style flush track stack: rows sit directly on top of each other so lanes line up for mixing. The chevron button in the **TIMELINE** corner collapses or expands the volume slider, M/S, record-arm and tool buttons for every track at once (remembered between sessions); collapsed rows are compact 34 px lanes.
+- **Duplicate** is available for every track and clip from its right-click / long-press menu.
 - Audio editing: select a clip and click it or the ruler to position the playhead; use **Split at playhead**, or mark a range with **Set range start/end** and choose **Silence range**. Drag the clip edges to trim. Clip gain and fade durations are editable in the same toolbar; Undo restores edits. Set Snap to Off for free positioning.
 - On desktop, resize the panels using the divider or expand one with the arrow icon. On phones, switch between Tracks, Mixer, FX, Master and Tools using the bottom bar.
 - Drag the white handles on an audio clip to adjust its fades. Right-click or long-press an audio track or clip, or use its action menu, to apply a gentle noise gate to that track. This reduces low-level background noise; it is not AI source separation. Undo restores the original audio.
@@ -31,6 +33,8 @@ A browser-native music production studio inspired by BandLab, built with React +
 ### Mixer & Effects
 - میکسر با فیدر، پن، متر سطح، Mute/Solo و Auto-Mix
 - ۹ افکت Insert: **Aurora EQ, Glue Compressor, Velvet Reverb, Echo Lab, Wide Chorus, Heat Saturation, Ladder Filter, Lo-Fi Crusher, NOVA Maximizer**
+- Stereo engines: **Echo Lab** is a true stereo ping-pong delay (echoes alternate L → R with cross-feedback), **Wide Chorus** runs quadrature LFOs on independent left/right delay lines, and **Lo-Fi Crusher** combines AudioWorklet sample-rate reduction with bit-depth quantization (plus tone and mix). Loop playback queues iterations ahead so background-tab timer throttling cannot leave gaps, and tracks added during playback start sounding immediately.
+- Run `npm test` for the logic test suite (automation curves, plugin definitions, grid snapping).
 - **Mastering Suite** با پریست‌های **Clean / Streaming / Club / Warm / Vocal Pop / Vocal Warm**
 - دکمه‌های **Before / After** و **Mono** فقط برای شنیدن‌اند. خروجی WAV همیشه استریو، با زنجیرهٔ مستر و فیدر خروجی رندر می‌شود.
 - در **Master → Mix check → Analyze** بلندی یکپارچهٔ تخمینی (LUFS-I) و بیشینهٔ نمونه‌ها (dBFS) را ببینید. اندازه‌گیری با نرخ ۴۸ کیلوهرتز برای پروژه‌های تا ۵ دقیقه انجام می‌شود؛ True Peak نیست.

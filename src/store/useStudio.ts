@@ -63,6 +63,7 @@ interface StudioState {
   recordingTrackId: string | null;
   recordingStartPosition: number | null;
   zoom: number;
+  trackControlsCollapsed: boolean;
   bottomTab: BottomTab;
   leftTab: LeftTab;
   sidebarOpen: boolean;
@@ -111,6 +112,7 @@ interface StudioState {
   setLibraryPack: (pack: string) => void;
   setLibrarySearch: (search: string) => void;
   setZoom: (zoom: number) => void;
+  toggleTrackControls: () => void;
   setModal: (modal: ModalType) => void;
   setPreviewLoopId: (id: string | null) => void;
   setSelectedNoteId: (id: string | null) => void;
@@ -486,6 +488,15 @@ type Getter = () => StudioState;
 type Setter = (partial: Partial<StudioState>) => void;
 
 const LAST_PROJECT_KEY = 'nova-studio-last-project';
+const TRACK_CONTROLS_KEY = 'nova-studio-track-controls-collapsed';
+
+function readTrackControlsCollapsed(): boolean {
+  try {
+    return localStorage.getItem(TRACK_CONTROLS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 function rememberProject(id: string): void {
   try { localStorage.setItem(LAST_PROJECT_KEY, id); } catch {}
 }
@@ -561,6 +572,7 @@ export const useStudio = create<StudioState>((set, get) => ({
   recordingTrackId: null,
   recordingStartPosition: null,
   zoom: 84,
+  trackControlsCollapsed: readTrackControlsCollapsed(),
   bottomTab: defaultBottomTab(),
   leftTab: 'loops',
   sidebarOpen: typeof window !== 'undefined' && window.matchMedia('(min-width: 961px)').matches,
@@ -1056,6 +1068,15 @@ export const useStudio = create<StudioState>((set, get) => ({
   setLibraryPack: (libraryPack) => set({ libraryPack }),
   setLibrarySearch: (librarySearch) => set({ librarySearch }),
   setZoom: (zoom) => set({ zoom: clamp(zoom, 36, 220) }),
+  toggleTrackControls: () => {
+    const collapsed = !get().trackControlsCollapsed;
+    try {
+      localStorage.setItem(TRACK_CONTROLS_KEY, collapsed ? '1' : '0');
+    } catch {
+      // Private mode or storage full: the toggle still works for this session.
+    }
+    set({ trackControlsCollapsed: collapsed });
+  },
   setModal: (modal) => {
     set({ modal });
     if (modal === 'projects') {

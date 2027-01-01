@@ -5,3 +5,4 @@ NOVA-Studio.html
 *.local
 *.log
 .vite
+.test-build
