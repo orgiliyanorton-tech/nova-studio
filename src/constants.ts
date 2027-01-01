@@ -199,8 +199,8 @@ export interface VocalChainStep {
 }
 
 export const VOCAL_CHAINS: Record<string, { description: string; plugins: VocalChainStep[] }> = {
-  'Pop Vocal': {
-    description: 'Polished modern pop vocal: clean tone, gentle tuning, lush hall and subtle echo.',
+  'Studio Vocals': {
+    description: 'Polished modern studio vocal: clean tone, gentle tuning, lush hall and subtle echo.',
     plugins: [
       { type: 'vocalEq', params: { hpf: 90, body: 1, mud: -2, presence: 3, air: 2.5 } },
       { type: 'deesser', params: { freq: 6500, threshold: -26, ratio: 6 } },
@@ -210,7 +210,7 @@ export const VOCAL_CHAINS: Record<string, { description: string; plugins: VocalC
       { type: 'delay', params: { time: 0.34, feedback: 0.28, mix: 0.14, tone: 4200 } },
     ],
   },
-  'Rap / Trap': {
+  'Punchy Rap': {
     description: 'Upfront, hard-tuned trap vocal with tight compression and a short plate.',
     plugins: [
       { type: 'vocalEq', params: { hpf: 105, body: 0, mud: -2.5, presence: 2.5, air: 1.5 } },
@@ -221,7 +221,7 @@ export const VOCAL_CHAINS: Record<string, { description: string; plugins: VocalC
       { type: 'delay', params: { time: 0.28, feedback: 0.22, mix: 0.16, tone: 5200 } },
     ],
   },
-  Ballad: {
+  'R&B Vocals': {
     description: 'Warm, emotional ballad vocal with natural tuning and a long hall.',
     plugins: [
       { type: 'vocalEq', params: { hpf: 80, body: 2, mud: -1.5, presence: 2, air: 3 } },
@@ -232,7 +232,29 @@ export const VOCAL_CHAINS: Record<string, { description: string; plugins: VocalC
       { type: 'delay', params: { time: 0.42, feedback: 0.3, mix: 0.18, tone: 3800 } },
     ],
   },
-  Podcast: {
+  'Crispy Lead Vocals': {
+    description: 'Bright, present lead vocal with crisp air, tight low end and a modern plate.',
+    plugins: [
+      { type: 'vocalEq', params: { hpf: 95, body: -1, mud: -3, presence: 4, air: 3.5 } },
+      { type: 'deesser', params: { freq: 6800, threshold: -27, ratio: 7 } },
+      { type: 'vocalComp', params: { threshold: -23, ratio: 3.5, attack: 0.008, release: 0.12, makeup: 3.5, mix: 0.95 } },
+      { type: 'autotune', params: { strength: 0.5, retune: 55, mix: 1 } },
+      { type: 'studioReverb', params: { space: 0, decay: 1.8, preDelay: 0.014, width: 0.8, tone: 11000, mix: 0.18 } },
+      { type: 'delay', params: { time: 0.32, feedback: 0.26, mix: 0.15, tone: 5600 } },
+    ],
+  },
+  'Distorted Rock Vocal': {
+    description: 'Aggressive rock vocal: driven midrange bite, firm control and a wide room.',
+    plugins: [
+      { type: 'vocalEq', params: { hpf: 110, body: 1.5, mud: -2, presence: 4.5, air: 1.5 } },
+      { type: 'deesser', params: { freq: 6200, threshold: -24, ratio: 6 } },
+      { type: 'distortion', params: { drive: 4.5, tone: 6400, mix: 0.34 } },
+      { type: 'vocalComp', params: { threshold: -26, ratio: 4.5, attack: 0.006, release: 0.12, makeup: 3.5, mix: 1 } },
+      { type: 'studioReverb', params: { space: 1, decay: 2.4, preDelay: 0.02, width: 0.85, tone: 8200, mix: 0.24 } },
+      { type: 'delay', params: { time: 0.36, feedback: 0.3, mix: 0.18, tone: 4200 } },
+    ],
+  },
+  'Voice Cleaner': {
     description: 'Clean, natural spoken-word chain: noise control, presence and a subtle room.',
     plugins: [
       { type: 'vocalEq', params: { hpf: 100, body: 0, mud: -3, presence: 2, air: 1 } },
@@ -242,7 +264,7 @@ export const VOCAL_CHAINS: Record<string, { description: string; plugins: VocalC
     ],
   },
   'Hard Tune': {
-    description: 'Instant robotic autotune effect with fast retune and a bright plate.',
+    description: 'Instant robotic AutoPitch effect with fast retune and a bright plate.',
     plugins: [
       { type: 'vocalEq', params: { hpf: 95, body: 0, mud: -2, presence: 3, air: 2 } },
       { type: 'deesser', params: { freq: 6500, threshold: -25, ratio: 6 } },

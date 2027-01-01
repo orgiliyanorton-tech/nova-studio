@@ -474,7 +474,7 @@ class NovaPeakLimiter extends AudioWorkletProcessor {
 }
 registerProcessor('nova-peak-limiter', NovaPeakLimiter);
 
-// Lo-Fi Crusher: sample-and-hold rate reduction followed by bit-depth quantization.
+// Bit Bandit: sample-and-hold rate reduction followed by bit-depth quantization.
 class NovaBitcrusherProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [

@@ -153,7 +153,7 @@ export function VocalAssistant({ track, selectedClipId }: { track: Track; select
                   </select>
                 </label>
                 <button className="mini-action" onClick={() => applyDetectedTuning(track.id, key, scale)}>
-                  Apply key to Autotune
+                  Apply key to AutoPitch
                 </button>
               </div>
             </div>

@@ -460,7 +460,7 @@ export function buildMasterPreset(presetName: string): { plugins: PluginInstance
 }
 
 function buildVocalChain(chainName: string, project: Project): PluginInstance[] {
-  const chain = VOCAL_CHAINS[chainName] ?? VOCAL_CHAINS['Pop Vocal'];
+  const chain = VOCAL_CHAINS[chainName] ?? VOCAL_CHAINS['Studio Vocals'];
   const keyIndex = Math.max(0, NOTE_NAMES.indexOf(project.key));
   const scaleIndex = Math.max(0, Object.keys(SCALES).indexOf(project.scale));
   return chain.plugins.map((step) => {
@@ -2037,7 +2037,7 @@ export const useStudio = create<StudioState>((set, get) => ({
         : [...current.plugins, { ...newTuning, params: { ...newTuning.params, ...params } }];
       return { ...current, plugins };
     }), { sync: 'graph' });
-    get().showToast(`Autotune set to ${key} ${scale}`);
+    get().showToast(`AutoPitch set to ${key} ${scale}`);
   },
 
   applySuggestedVocalMix: (trackId, key, scale, analysis) => {
@@ -2045,7 +2045,7 @@ export const useStudio = create<StudioState>((set, get) => ({
     const track = get().project.tracks.find((item) => item.id === trackId);
     if (!track || track.type !== 'audio') return;
     const tuningProject = { ...get().project, key, scale };
-    const plugins = buildVocalChain('Pop Vocal', tuningProject).map((plugin) => {
+    const plugins = buildVocalChain('Studio Vocals', tuningProject).map((plugin) => {
       if (plugin.type === 'vocalEq') {
         return { ...plugin, params: { ...plugin.params, hpf: clamp(analysis.frequency * 0.65, 65, 120) } };
       }

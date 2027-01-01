@@ -32,27 +32,27 @@ A browser-native music production studio inspired by BandLab, built with React +
 
 ### Mixer & Effects
 - میکسر با فیدر، پن، متر سطح، Mute/Solo و Auto-Mix
-- ۹ افکت Insert: **Aurora EQ, Glue Compressor, Velvet Reverb, Echo Lab, Wide Chorus, Heat Saturation, Ladder Filter, Lo-Fi Crusher, NOVA Maximizer**
-- Stereo engines: **Echo Lab** is a true stereo ping-pong delay (echoes alternate L → R with cross-feedback), **Wide Chorus** runs quadrature LFOs on independent left/right delay lines, and **Lo-Fi Crusher** combines AudioWorklet sample-rate reduction with bit-depth quantization (plus tone and mix). Loop playback queues iterations ahead so background-tab timer throttling cannot leave gaps, and tracks added during playback start sounding immediately.
+- ۹ افکت Insert: **EQ3-M, BL1176, Space Maker, Ping Pong Delay, Chorus Ensemble, BL Driver, Multi Filter, Bit Bandit, Clean Limiter**
+- Stereo engines: **Ping Pong Delay** is a true stereo ping-pong delay (echoes alternate L → R with cross-feedback), **Chorus Ensemble** runs quadrature LFOs on independent left/right delay lines, and **Bit Bandit** combines AudioWorklet sample-rate reduction with bit-depth quantization (plus tone and mix). Loop playback queues iterations ahead so background-tab timer throttling cannot leave gaps, and tracks added during playback start sounding immediately.
 - Run `npm test` for the logic test suite (automation curves, plugin definitions, grid snapping).
 - **Mastering Suite** با پریست‌های **Clean / Streaming / Club / Warm / Vocal Pop / Vocal Warm**
 - دکمه‌های **Before / After** و **Mono** فقط برای شنیدن‌اند. خروجی WAV همیشه استریو، با زنجیرهٔ مستر و فیدر خروجی رندر می‌شود.
 - در **Master → Mix check → Analyze** بلندی یکپارچهٔ تخمینی (LUFS-I) و بیشینهٔ نمونه‌ها (dBFS) را ببینید. اندازه‌گیری با نرخ ۴۸ کیلوهرتز برای پروژه‌های تا ۵ دقیقه انجام می‌شود؛ True Peak نیست.
 - **Apply** فقط بهرهٔ خروجی را با در نظر گرفتن سقف ‎−۱ dBFS و محدودهٔ فیدر تغییر می‌دهد و ممکن است به عدد هدف نرسد. پس از تغییر دوباره Analyze بزنید.
-- **Maximizer** سقف پیک نمونه را بعد از Makeup کنترل می‌کند. در مرورگرهای دارای AudioWorklet از کنترل یکپارچهٔ دو کانال با نگاه به بلوک بعدی استفاده می‌شود. تغییر فیدر خروجی یا افزودن افکت بعد از Maximizer می‌تواند سطح را مجدداً بالا ببرد.
+- **Clean Limiter** سقف پیک نمونه را بعد از Makeup کنترل می‌کند. در مرورگرهای دارای AudioWorklet از کنترل یکپارچهٔ دو کانال با نگاه به بلوک بعدی استفاده می‌شود. تغییر فیدر خروجی یا افزودن افکت بعد از Clean Limiter می‌تواند سطح را مجدداً بالا ببرد.
 - **Automation** برای ولوم
 
 ### Vocal Studio (میکس و مسترینگ وکال)
-- **NOVA Autotune**: اصلاح پیچ بلادرنگ (AudioWorklet) با Key/Scale، Strength، Retune (از Hard Tune تا طبیعی)، Transpose و Mix
+- **AutoPitch**: اصلاح پیچ بلادرنگ (AudioWorklet) با Key/Scale، Strength، Retune (از Hard Tune تا طبیعی)، Transpose و Mix
 - **Studio Reverb**: ریورب کانولوشنی استودیویی با فضاهای Plate / Hall / Room / Chamber، Decay، Pre-delay، Width (M/S) و Tone
-- **Sibilance Guard (De-esser)**: دی‌اسر با سایدچین باندپس برای کنترل صدای «س/ش»
-- **Vocal EQ**: اکولایزر اختصاصی وکال (Low Cut، Body، Mud، Presence، Air)
-- **Vocal Compressor**: کمپرسور وکال با Parallel Blend
-- **Vocal Chain Presets**: با یک کلیک از منوی «Vocal chain…» در FX Rack — **Pop Vocal، Rap / Trap، Ballad، Podcast، Hard Tune**
-- زنجیره‌ی پیشنهادی: Vocal EQ → De-esser → Vocal Comp → Autotune → Studio Reverb → Delay
+- **DeEsser (DSER)**: دی‌اسر با سایدچین باندپس برای کنترل صدای «س/ش»
+- **Visual EQ**: اکولایزر اختصاصی وکال (Low Cut، Body، Mud، Presence، Air)
+- **TecLab BA-2A**: کمپرسور وکال با Parallel Blend
+- **Vocal Chain Presets**: با یک کلیک از منوی «Vocal chain…» در FX Rack — **Studio Vocals، Crispy Lead Vocals، R&B Vocals، Distorted Rock Vocal، Punchy Rap، Voice Cleaner، Hard Tune**
+- زنجیره‌ی پیشنهادی: Visual EQ → DeEsser → TecLab BA-2A → AutoPitch → Studio Reverb → Ping Pong Delay
 
 ### Recording & Export
-- NOVA Autotune includes an adjustable **Formant** control. Start around 50–75% to retain more vocal character during pitch shifts; 0% disables the additional processing. Existing projects default to 0% to preserve their sound. This is an approximate LPC-based vocal algorithm, not a guarantee of artifact-free results, especially for polyphonic audio or large pitch shifts.
+- AutoPitch includes an adjustable **Formant** control. Start around 50–75% to retain more vocal character during pitch shifts; 0% disables the additional processing. Existing projects default to 0% to preserve their sound. This is an approximate LPC-based vocal algorithm, not a guarantee of artifact-free results, especially for polyphonic audio or large pitch shifts.
 - While recording, a red region grows on the selected audio track and displays a live microphone waveform. A quiet-input indicator appears when the microphone level is very low. The microphone is not routed to the speakers by this preview.
 - ضبط میکروفون مستقیم روی کلیپ صوتی
 - خروجی **WAV** و **Stems** با نرخ ۴۴٫۱ یا ۴۸ کیلوهرتز و عمق ۱۶ یا ۲۴ بیت. مرورگر ممکن است برای دانلود هم‌زمان چند فایل اجازه بخواهد.

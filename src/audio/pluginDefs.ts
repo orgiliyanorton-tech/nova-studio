@@ -4,8 +4,8 @@ import type { PluginDefinition, PluginInstance, PluginType } from '../types';
 export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   eq: {
     type: 'eq',
-    name: 'Aurora EQ',
-    shortName: 'EQ',
+    name: 'EQ3-M',
+    shortName: 'EQ3M',
     category: 'EQ',
     description: 'Three-band musical tone shaper with a sweepable mid band.',
     accent: '#8b5cf6',
@@ -18,8 +18,8 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   compressor: {
     type: 'compressor',
-    name: 'Glue Compressor',
-    shortName: 'COMP',
+    name: 'BL1176',
+    shortName: '1176',
     category: 'Dynamics',
     description: 'Smooth bus compressor for cohesive, controlled dynamics.',
     accent: '#06b6d4',
@@ -33,8 +33,8 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   reverb: {
     type: 'reverb',
-    name: 'Velvet Reverb',
-    shortName: 'VERB',
+    name: 'Space Maker',
+    shortName: 'SPACE',
     category: 'Space',
     description: 'Lush stereo convolution space with adjustable decay and tone.',
     accent: '#ec4899',
@@ -47,8 +47,8 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   delay: {
     type: 'delay',
-    name: 'Echo Lab',
-    shortName: 'DLY',
+    name: 'Ping Pong Delay',
+    shortName: 'PING',
     category: 'Space',
     description: 'Tempo-friendly echo with feedback, tone shaping and wet/dry control.',
     accent: '#22d3ee',
@@ -61,7 +61,7 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   chorus: {
     type: 'chorus',
-    name: 'Wide Chorus',
+    name: 'Chorus Ensemble',
     shortName: 'CHRS',
     category: 'Modulation',
     description: 'Lush modulated doubling for width, movement and shimmer.',
@@ -75,7 +75,7 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   distortion: {
     type: 'distortion',
-    name: 'Heat Saturation',
+    name: 'BL Driver',
     shortName: 'DRIVE',
     category: 'Color',
     description: 'Analog-inspired tanh saturation with tone control and parallel blend.',
@@ -88,8 +88,8 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   filter: {
     type: 'filter',
-    name: 'Ladder Filter',
-    shortName: 'FLTR',
+    name: 'Multi Filter',
+    shortName: 'MFLTR',
     category: 'Color',
     description: 'Resonant low-pass filter for sweeps, automation and tone sculpting.',
     accent: '#f59e0b',
@@ -100,8 +100,8 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   bitcrusher: {
     type: 'bitcrusher',
-    name: 'Lo-Fi Crusher',
-    shortName: 'CRUSH',
+    name: 'Bit Bandit',
+    shortName: 'BIT',
     category: 'Color',
     description: 'Bit-depth reduction and sample-rate crush with tone filtering for lo-fi grit and texture.',
     accent: '#eab308',
@@ -114,8 +114,8 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   maximizer: {
     type: 'maximizer',
-    name: 'NOVA Maximizer',
-    shortName: 'MAX',
+    name: 'Clean Limiter',
+    shortName: 'LIMIT',
     category: 'Master',
     description: 'Compression and makeup gain followed by a stereo-linked sample peak limiter.',
     accent: '#22c55e',
@@ -158,8 +158,8 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   deesser: {
     type: 'deesser',
-    name: 'Sibilance Guard',
-    shortName: 'DE-ESS',
+    name: 'DeEsser',
+    shortName: 'DSER',
     category: 'Vocal',
     description: 'Split-band de-esser that tames harsh vocal sibilance with zero latency.',
     accent: '#22d3ee',
@@ -173,7 +173,7 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   vocalEq: {
     type: 'vocalEq',
-    name: 'Vocal EQ',
+    name: 'Visual EQ',
     shortName: 'V-EQ',
     category: 'Vocal',
     description: 'Purpose-built vocal tone shaper: low cut, body, mud, presence and air.',
@@ -188,8 +188,8 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   vocalComp: {
     type: 'vocalComp',
-    name: 'Vocal Compressor',
-    shortName: 'V-COMP',
+    name: 'TecLab BA-2A',
+    shortName: 'BA-2A',
     category: 'Vocal',
     description: 'Vocal compressor with parallel blend to keep performances natural and upfront.',
     accent: '#06b6d4',
@@ -203,7 +203,7 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
     ],
   },
   noiseGate: {
-    type: 'noiseGate', name: 'NOVA Vocal Gate', shortName: 'GATE', category: 'Dynamics',
+    type: 'noiseGate', name: 'Noise Gate', shortName: 'GATE', category: 'Dynamics',
     description: 'Smooth downward expansion to reduce room noise between phrases.', accent: '#14b8a6',
     params: [
       { key: 'threshold', label: 'Threshold', min: -80, max: -10, step: 1, unit: 'dB', defaultValue: -48 },
@@ -213,7 +213,7 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
     ],
   },
   parametricEq: {
-    type: 'parametricEq', name: 'Precision EQ', shortName: 'P-EQ', category: 'EQ',
+    type: 'parametricEq', name: 'Graphic EQ', shortName: 'GEQ', category: 'EQ',
     description: 'Low and high shelves with two adjustable bell bands.', accent: '#a78bfa',
     params: [
       { key: 'low', label: 'Low', min: -18, max: 18, step: 0.5, unit: 'dB', defaultValue: 0 },
@@ -227,7 +227,7 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
     ],
   },
   stereoWidth: {
-    type: 'stereoWidth', name: 'Stereo Imager', shortName: 'WIDTH', category: 'Space',
+    type: 'stereoWidth', name: 'Dimension B', shortName: 'DIM-B', category: 'Space',
     description: 'Mid-side stereo width control; check your mix in mono.', accent: '#22d3ee',
     params: [
       { key: 'width', label: 'Width', min: 0, max: 2, step: 0.01, unit: '%', defaultValue: 1 },
@@ -236,8 +236,8 @@ export const PLUGIN_DEFINITIONS: Record<PluginType, PluginDefinition> = {
   },
   autotune: {
     type: 'autotune',
-    name: 'NOVA Autotune',
-    shortName: 'TUNE',
+    name: 'AutoPitch',
+    shortName: 'PITCH',
     category: 'Vocal',
     description: 'Real-time vocal pitch correction with adjustable formant preservation.',
     accent: '#f43f5e',

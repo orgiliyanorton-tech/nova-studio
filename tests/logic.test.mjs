@@ -82,7 +82,7 @@ test('createPlugin fills every default parameter', () => {
   }
 });
 
-test('Lo-Fi Crusher exposes sample-rate reduction with a safe default', () => {
+test('Bit Bandit exposes sample-rate reduction with a safe default', () => {
   const crusher = pluginDefs.PLUGIN_DEFINITIONS.bitcrusher;
   const rate = crusher.params.find((param) => param.key === 'rate');
   assert.ok(rate, 'rate parameter is missing');
