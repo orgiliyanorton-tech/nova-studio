@@ -71,6 +71,44 @@ interface PluginCardProps {
   onDragHandleDown?: (event: ReactPointerEvent<HTMLElement>, index: number, fromHandle: boolean) => void;
 }
 
+function MobileParamControl({
+  value,
+  min,
+  max,
+  step,
+  label,
+  unit,
+  accent,
+  onChange,
+  onReset,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  label: string;
+  unit: string;
+  accent: string;
+  onChange: (value: number) => void;
+  onReset: () => void;
+}) {
+  const commit = (raw: number) => {
+    if (!Number.isFinite(raw)) return;
+    const snapped = Math.round(raw / step) * step;
+    onChange(Math.min(max, Math.max(min, Number(snapped.toFixed(6)))));
+  };
+
+  return (
+    <div className="mobile-param-control">
+      <div className="mobile-param-heading"><span>{label}</span><span className="mobile-param-unit">{unit}</span></div>
+      <div className="mobile-param-row">
+        <input className="mobile-param-range" type="range" min={min} max={max} step={step} value={value} style={{ accentColor: accent }} aria-label={`${label} slider`} onChange={(event) => commit(Number(event.target.value))} onDoubleClick={onReset} />
+        <input className="mobile-param-number" type="number" min={min} max={max} step={step} value={Number.isFinite(value) ? value : min} aria-label={`${label} value`} onChange={(event) => { if (event.target.value !== '') commit(Number(event.target.value)); }} onBlur={(event) => { if (event.target.value === '') commit(min); }} />
+      </div>
+    </div>
+  );
+}
+
 export function PluginCard({
   plugin,
   index,
@@ -217,19 +255,21 @@ export function PluginCard({
                   </select>
                 </label>
               ) : (
-                <Knob
-                  key={param.key}
-                  value={plugin.params[param.key] ?? param.defaultValue}
-                  min={param.min}
-                  max={param.max}
-                  step={param.step}
-                  label={param.label}
-                  accent={definition.accent}
-                  size={48}
-                  formatValue={(value) => formatParamValue(value, param.unit)}
-                  onChange={(value) => onParam(param.key, value)}
-                  onReset={() => onParam(param.key, param.defaultValue)}
-                />
+                <div key={param.key} className="plugin-param-control">
+                  <Knob
+                    value={plugin.params[param.key] ?? param.defaultValue}
+                    min={param.min}
+                    max={param.max}
+                    step={param.step}
+                    label={param.label}
+                    accent={definition.accent}
+                    size={48}
+                    formatValue={(value) => formatParamValue(value, param.unit)}
+                    onChange={(value) => onParam(param.key, value)}
+                    onReset={() => onParam(param.key, param.defaultValue)}
+                  />
+                  <MobileParamControl value={plugin.params[param.key] ?? param.defaultValue} min={param.min} max={param.max} step={param.step} label={param.label} unit={param.unit} accent={definition.accent} onChange={(value) => onParam(param.key, value)} onReset={() => onParam(param.key, param.defaultValue)} />
+                </div>
               ),
             )}
           </div>
@@ -443,6 +483,11 @@ export function PluginChainList({
     >
       {plugins.length > 0 && (
         <div className="plugin-chain-bar">
+          <div className="plugin-category-legend" aria-label="Effect categories">
+            {Array.from(new Set(plugins.map((plugin) => PLUGIN_DEFINITIONS[plugin.type].category))).map((category) => (
+              <span key={category} className="plugin-category-pill">{category}</span>
+            ))}
+          </div>
           <span className="plugin-chain-hint">
             Signal chain ({plugins.length} {plugins.length === 1 ? 'layer' : 'layers'}) · Click a layer to edit · Drag ⠿ to reorder
           </span>
