@@ -1681,12 +1681,19 @@ select:focus-visible,
 }
 
 .clip-waveform path {
-  fill: var(--clip-color, #ffffff);
-  fill-opacity: 0.62;
-  stroke: rgba(255, 255, 255, 0.84);
-  stroke-width: 0.85px;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+
+.clip-waveform-envelope {
+  fill: rgba(255, 255, 255, 0.42);
+  stroke: rgba(255, 255, 255, 0.72);
+  stroke-width: 0.75px;
+}
+
+.clip-waveform-core {
+  fill: rgba(255, 255, 255, 0.85);
+  stroke: none;
 }
 
 .clip-waveform span {

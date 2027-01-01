@@ -53,6 +53,7 @@ function findClipInProject(project: ReturnType<typeof useStudio.getState>['proje
 }
 
 const waveformCache = new WeakMap<AudioBuffer, number[]>();
+const waveformNormCache = new WeakMap<AudioBuffer, number>();
 
 function RecordingPreview({ start, zoom }: { start: number; zoom: number }) {
   const [preview, setPreview] = useState<{ elapsed: number; peak: number; points: { time: number; peak: number }[] } | null>(null);
@@ -106,6 +107,15 @@ function ClipWaveform({
     waveform = computeWaveform(buffer, targetBuckets);
     waveformCache.set(buffer, waveform);
   }
+  let norm = buffer ? waveformNormCache.get(buffer) : undefined;
+  if (waveform && buffer && norm === undefined) {
+    let loudest = 0;
+    for (let i = 0; i < waveform.length; i += 1) {
+      if (waveform[i] > loudest) loudest = waveform[i];
+    }
+    norm = loudest > 0.05 ? Math.min(3, 0.92 / loudest) : 1;
+    waveformNormCache.set(buffer, norm);
+  }
 
   const pxWidth = Math.max(1, displayDuration * zoom);
   const offsetPx = Math.max(0, displayOffset * zoom);
@@ -118,10 +128,12 @@ function ClipWaveform({
   const totalBars = Math.max(1, Math.ceil(fullPx / WAVEFORM_BAR_PX));
   const firstBar = Math.max(0, Math.floor(offsetPx / WAVEFORM_BAR_PX));
   const lastBar = Math.min(totalBars - 1, Math.ceil((offsetPx + pxWidth) / WAVEFORM_BAR_PX));
-  const gainScale = clamp(clip.gain, 0, 2);
+  const gainScale = clamp(clip.gain, 0, 2) * (norm ?? 1);
 
   const topPoints: string[] = [];
   const bottomPoints: string[] = [];
+  const coreTopPoints: string[] = [];
+  const coreBottomPoints: string[] = [];
   for (let bar = firstBar; bar <= lastBar; bar += 1) {
     const barStartSec = (bar * WAVEFORM_BAR_PX) / zoom;
     const barEndSec = ((bar + 1) * WAVEFORM_BAR_PX) / zoom;
@@ -138,12 +150,18 @@ function ClipWaveform({
     const amp = Math.min(1, peak * gainScale) * 50;
     const x = bar * WAVEFORM_BAR_PX + WAVEFORM_BAR_PX * 0.5;
     const amplitude = Math.max(2.2, amp);
+    const core = Math.max(1.2, amplitude * 0.42);
     topPoints.push(`${x} ${50 - amplitude}`);
     bottomPoints.push(`${x} ${50 + amplitude}`);
+    coreTopPoints.push(`${x} ${50 - core}`);
+    coreBottomPoints.push(`${x} ${50 + core}`);
   }
 
   const waveformPath = topPoints.length > 0
     ? `M ${topPoints.join(' L ')} L ${bottomPoints.reverse().join(' L ')} Z`
+    : '';
+  const corePath = coreTopPoints.length > 0
+    ? `M ${coreTopPoints.join(' L ')} L ${coreBottomPoints.reverse().join(' L ')} Z`
     : '';
 
   return (
@@ -154,7 +172,8 @@ function ClipWaveform({
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      {waveformPath && <path d={waveformPath} />}
+      {waveformPath && <path className="clip-waveform-envelope" d={waveformPath} />}
+      {corePath && <path className="clip-waveform-core" d={corePath} />}
     </svg>
   );
 }

@@ -189,7 +189,7 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior-y: contain; }
 .timeline-clip { top: 6px; height: 50px; border-radius: 8px; }
 .clip-header { height: 18px; padding: 3px 7px 0; font-size: 9.5px; gap: 4px; }
 .clip-header em { font-size: 7px; padding: 0 3px; }
-.clip-waveform { bottom: 3px; height: 27px; }
+.clip-waveform { bottom: 3px; height: 29px; }
 .clip-midi-preview { top: 20px; bottom: 3px; }
 
 @media(max-width:960px){
@@ -206,7 +206,7 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior-y: contain; }
  .track-controls .fx-tool,.track-controls .automation-tool,.track-controls .delete-tool{display:none}
  .timeline-clip{top:5px;height:52px}
  .clip-header{height:18px;padding:3px 6px 0;font-size:10px}
- .clip-waveform{bottom:3px;height:29px}
+ .clip-waveform{bottom:3px;height:31px}
 }
 
 /* Phone landscape: shrink every chrome strip so lanes get the room. */
@@ -231,7 +231,7 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior-y: contain; }
  .track-controls button{height:24px}
  .timeline-clip{top:4px;height:44px}
  .clip-header{height:16px;padding:2px 6px 0;font-size:9px}
- .clip-waveform{bottom:2px;height:24px}
+ .clip-waveform{bottom:2px;height:26px}
  .transport-cluster .icon-button{width:32px;min-width:32px;height:32px}
  .transport-cluster .transport-play{width:34px;height:34px}
  .phone-nav{height:calc(var(--nav) + var(--safe))}
@@ -335,7 +335,7 @@ html, body { touch-action: pan-x pan-y; overscroll-behavior-y: contain; }
 .arrangement-panel{--track-row-h:64px}
 .timeline-clip{top:4px;height:56px;border-radius:7px}
 .clip-header{height:17px;padding:2px 7px 0;font-size:9.5px}
-.clip-waveform{bottom:2px;height:31px}
+.clip-waveform{bottom:2px;height:35px}
 .clip-midi-preview{top:19px;bottom:2px}
 
 /* Collapsed: hide volume slider, M/S/record and tools; rows become compact headers. */
